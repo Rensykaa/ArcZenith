@@ -629,15 +629,33 @@ if [ "$1" = recents ]; then
 fi
 
 if [ "$1" = clean ]; then
-    now=$(date +%s)
+    renice -n 19 -p $$ >/dev/null 2>&1
+    now=$(date +%s); _t0=$now
     load_games; fg_scan; read_avail; b=$AVAIL
-    build_cands "$CACHED_ADJ" 0; trim_top 10
-    reclaim 60 "$CACHED_ADJ" 0 30
-    deep_clean
-    _kd=${DEAD:-$KILLED}
-    do_recents; read_avail
+    # game running: keep it light (fewer kills, no Recents sweep). heavy old behaviour: touch $D/clean_full
+    _ing=""
+    for _n in $FG_PKGS; do
+        case "$GAMES" in *"
+$_n
+"*) _ing=$_n; break ;; esac
+    done
+    RC_N=0; RC_SKIP=0; RC_OFF=0
+    if [ -f "$D/clean_full" ]; then
+        build_cands "$CACHED_ADJ" 0; trim_top 10
+        reclaim 60 "$CACHED_ADJ" 0 30
+        deep_clean
+        _kd=${DEAD:-$KILLED}
+        do_recents; read_avail
+    else
+        if [ -n "$_ing" ]; then _ct=50; _cap=5; else _ct=55; _cap=12; fi
+        reclaim "$_ct" "$CACHED_ADJ" 0 "$_cap"
+        _kd=${DEAD:-$KILLED}; _t1=$(date +%s)
+        [ -n "$_ing" ] || do_recents
+        read_avail
+    fi
+    _t2=$(date +%s)
     echo "RAM avail: ${b}% -> ${AVAIL}% (killed ${_kd}, cleared ${RC_N})"
-    log "clean: ${b}->${AVAIL}% killed=$_kd cleared=$RC_N skipped=$RC_SKIP off=$RC_OFF"
+    log "clean: ${b}->${AVAIL}% killed=$_kd cleared=$RC_N skipped=$RC_SKIP off=$RC_OFF game=${_ing:--} t=$((_t2 - _t0))s reclaim=$((${_t1:-$_t2} - _t0))s"
     exit 0
 fi
 
