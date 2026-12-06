@@ -490,6 +490,7 @@ fun PreferenceTweakScreen(navController: NavController) {
                                     }
                                 }
 
+                            if (isFullModeEnabled) { // fork: FullMode-only rows
                             add {
                                 Box(modifier = Modifier.alpha(if (isTranssion) 1f else 0.4f)) {
                                 JumpRow(activeId = jumpPulse, entryId = "prefs.hdr_off") {
@@ -590,6 +591,7 @@ fun PreferenceTweakScreen(navController: NavController) {
                                     }
                                 }
                                 }
+                            }
 
                             add {
                                 JumpRow(activeId = jumpPulse, entryId = "prefs.ramd") {
