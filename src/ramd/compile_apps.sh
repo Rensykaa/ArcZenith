@@ -58,21 +58,22 @@ list_pending() {
 
 ready() {
     [ "$MODE" = "now" ] && return 0
+    WHY=""
     _st=$(cat "$BAT/status" 2>/dev/null)
     case "$_st" in
         Charging|Full) ;;
-        *) return 1 ;;
+        *) WHY="battery status=${_st:-?}"; return 1 ;;
     esac
     _cap=$(cat "$BAT/capacity" 2>/dev/null)
-    [ "${_cap:-0}" -ge "$MIN_BAT" ] || return 1
+    [ "${_cap:-0}" -ge "$MIN_BAT" ] || { WHY="battery ${_cap:-?}% < ${MIN_BAT}%"; return 1; }
     _tmp=$(cat "$BAT/temp" 2>/dev/null)
-    [ "${_tmp:-999}" -lt "$MAX_TEMP" ] || return 1
+    [ "${_tmp:-999}" -lt "$MAX_TEMP" ] || { WHY="temp ${_tmp:-?} >= ${MAX_TEMP}"; return 1; }
     _free=$(df -k "$DF_PATH" 2>/dev/null | awk 'NR > 1 { v = int($4 / 1024) } END { print v + 0 }')
-    [ "${_free:-0}" -ge "$MIN_FREE_MB" ] || return 1
+    [ "${_free:-0}" -ge "$MIN_FREE_MB" ] || { WHY="free ${_free:-?}MB < ${MIN_FREE_MB}MB"; return 1; }
     _w=$(dumpsys power 2>/dev/null | grep -m1 -o 'mWakefulness=[A-Za-z]*')
     case "$_w" in
         mWakefulness=Asleep|mWakefulness=Dozing) return 0 ;;
-        *) return 1 ;;
+        *) WHY="screen ${_w:-unknown}"; return 1 ;;
     esac
 }
 
@@ -118,6 +119,8 @@ pass() {
             run_one "$_pkg" "$_mode" "$_ver"
         else
             WORK_LEFT=1
+            _wn=$(date +%s)
+            if [ $((_wn - ${LAST_WHY:-0})) -ge 1800 ]; then LAST_WHY=$_wn; log "WAIT $_pkg: $WHY"; fi
             break
         fi
     done < "$PENDING"
