@@ -482,11 +482,34 @@ trim_top() {
         TRIMN=$((TRIMN + 1))
     done < "$D/trim.tmp"
 }
-TRIMMED=" "
+TRIMMED=" "; COMPACTED=" "
 
 deep_clean() {
     sync
     [ "$NOSWAP" = 0 ] && [ "${HEAT:-0}" = 0 ] && cmd activity compact system >/dev/null 2>&1 </dev/null
+}
+
+# Compress the biggest cached apps (cmd activity compact full: anon + file pages) instead of killing them.
+# Only with swap, zram still roomy (ZU < ZR_COMPACT), not hot, apps >= 40 MB; same app at most once per TRIM_GAP.
+# Needs $D/cand.tmp (build_cands) first and sets AVAIL afterwards. off: touch $D/no_compact_top
+compact_top() {
+    CT_N=0
+    [ "$NOSWAP" = 0 ] && [ "$ZR_AWARE" = 1 ] && [ ! -f "$D/no_compact_top" ] && [ "${HEAT:-0}" = 0 ] || return 0
+    [ "${ZU:-100}" -lt "${ZR_COMPACT:-0}" ] 2>/dev/null || return 0
+    _cb=$AVAIL; _cn=""
+    sort -k4,4 -rn "$D/cand.tmp" > "$D/ctop.tmp"
+    while read -r _pid _name _pk _rss; do
+        [ "$CT_N" -ge "$1" ] && break
+        [ "${_rss:-0}" -ge 40960 ] 2>/dev/null || break
+        case "$COMPACTED" in *" $_name "*) continue ;; esac
+        cmd activity compact full "$_pid" >/dev/null 2>&1 </dev/null
+        COMPACTED="$COMPACTED$_name "
+        _cn="$_cn$_pk($((_rss / 1024))M) "
+        CT_N=$((CT_N + 1))
+    done < "$D/ctop.tmp"
+    [ "$CT_N" -gt 0 ] || return 0
+    sleep 1; read_avail
+    log "compact n=$CT_N avail ${_cb}%->${AVAIL}% [$_cn]"
 }
 
 grep -q '^0 #v2' "$D/usage.log" 2>/dev/null || printf '0 -\n0 #v2\n' > "$D/usage.log"
@@ -676,7 +699,9 @@ enter_game() {
     if [ "$_b" -lt "$_tgt" ]; then
         ensure_full
         build_cands "$CACHED_ADJ" 0; trim_top 8
-        reclaim "$_tgt" "$CACHED_ADJ" 0 20
+        compact_top 3
+        KILLED=0; : > "$D/last_kill"
+        [ "$AVAIL" -lt "$_tgt" ] && reclaim "$_tgt" "$CACHED_ADJ" 0 20
         sync
         log "GAME $1: sweep avail ${_b}%->${AVAIL}% tgt=${_tgt}%${_zt} killed=$KILLED [$(tr '\n' ' ' < "$D/last_kill")]"
         last_kill=$now
@@ -724,7 +749,7 @@ while :; do
     if [ "$FG_TOP" != " " ]; then on=1; else on=0; fi
     [ $((now - gl_epoch)) -ge 60 ] && { gl_epoch=$now; load_games; load_az_games; swap_refresh; load_zr_cfg; heat_load_cfg; regret_load; }
     [ $((now - pr_epoch)) -ge 600 ] && { pr_epoch=$now; apply_am; prio_each prio_on; restrict_each restrict_on; regret_trim; }
-    [ $((now - trim_epoch)) -ge "$TRIM_GAP" ] && { TRIMMED=" "; trim_epoch=$now; }
+    [ $((now - trim_epoch)) -ge "$TRIM_GAP" ] && { TRIMMED=" "; COMPACTED=" "; trim_epoch=$now; }
 
     # AZenith decision first: profile 1 = game, leaving 1 = game over; 0 = no-op. Missing file or $D/no_profile_detect = old gamelist detection
     _pd=""
@@ -829,6 +854,7 @@ $_n
         if [ "$lvl" -lt 3 ] && [ "$HEAT" -lt 2 ] && [ $((now - l1_epoch)) -ge 20 ]; then   # hot: no optional trim
             l1_epoch=$now; ensure_full
             build_cands "$CACHED_ADJ" 0; trim_top 6
+            [ "$lvl" = 1 ] && compact_top 3
             [ "$TRIMN" -gt 0 ] && log "L1 avail=${av}% psi=${psi} trimmed=$TRIMN"
         fi
         eff_cd=$cd_s; [ "$av" -lt "$DEEP_AVAIL" ] && [ "$eff_cd" -gt 45 ] && eff_cd=45
