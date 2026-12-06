@@ -450,7 +450,7 @@ rank_cands() {
 }
 
 kill_until() {
-    _kn=0; : > "$D/last_kill"
+    _kn=0; _dead=0; : > "$D/last_kill"
     while read -r _s _pk _rss; do
         [ "$_kn" -ge "$2" ] && break
         am kill --user 0 "$_pk" >/dev/null 2>&1 </dev/null
@@ -458,10 +458,11 @@ kill_until() {
         _kn=$((_kn + 1))
         echo "$_pk($((_rss / 1024))M)" >> "$D/last_kill"
         sleep 0.4
+        pidof "$_pk" >/dev/null 2>&1 || _dead=$((_dead + 1))
         read_avail
         [ "$AVAIL" -ge "$1" ] && break
     done < "$D/rank.tmp"
-    KILLED=$_kn
+    KILLED=$_kn; DEAD=$_dead
     [ "$_kn" -gt 0 ] && CAND_KEY=""
 }
 reclaim() {
@@ -556,6 +557,67 @@ if [ "$1" = fstrim ]; then
     echo "fstrim rc=$_rc ${_fo}"; exit 0
 fi
 
+do_recents() {
+    RC_N=0; RC_SKIP=0; RC_OFF=0; : > "$D/last_recents"; : > "$D/recents_ids"
+    [ -f "$D/recents_unsupported" ] && { RC_OFF=1; return 0; }
+    dumpsys activity recents 2>/dev/null | sed -n \
+        -e 's/^ *\* Recent #[0-9]*: Task{[0-9a-f]* #\([0-9]*\) type=standard A=[0-9]*:\([^ }]*\).*/T \1 \2/p' \
+        -e 's/^ *taskId=\([0-9]*\) rootTaskId=\([0-9]*\).*/R \1 \2/p' \
+        -e 's/^ *lastActiveTime=[0-9]* (inactive for \([0-9]*\)s).*/A \1/p' > "$D/recents.tmp"
+    _tid=""; _pk=""; _rid=""; _fail=0
+    while read -r _k _a _b; do
+        case "$_k" in
+            T) _tid=$_a; _pk=$_b; _rid="" ;;
+            R) [ "$_a" = "$_tid" ] && _rid=$_b ;;
+            A)
+                [ -n "$_tid" ] || continue
+                _t=$_tid; _p=$_pk; _r=$_rid; _tid=""; _rid=""
+                [ "$_a" -ge "${RECENTS_MIN_IDLE:-60}" ] || continue
+                protected "$_p" && continue
+                # stack remove takes a root task id: only touch a task that is its own root,
+                # a shared root task would close other apps (games included) with it
+                [ "$_r" = "$_t" ] || { RC_SKIP=$((RC_SKIP + 1)); continue; }
+                _o=$(am stack remove "$_t" 2>&1 </dev/null)
+                case "$_o" in *Failure*|*xception*|*rror*) _fail=$((_fail + 1)) ;; esac
+                echo "$_t" >> "$D/recents_ids"; echo "$_p" >> "$D/last_recents"
+                ;;
+        esac
+    done < "$D/recents.tmp"
+    sleep 1
+    dumpsys activity recents 2>/dev/null | sed -n 's/^ *\* Recent #[0-9]*: Task{[0-9a-f]* #\([0-9]*\) .*/\1/p' > "$D/recents_after.tmp"
+    while read -r _t; do
+        grep -qx "$_t" "$D/recents_after.tmp" || RC_N=$((RC_N + 1))
+    done < "$D/recents_ids"
+    # nothing removed and the command failed: this ROM does not support it, stop trying
+    if [ "$_fail" -gt 0 ] && [ "$RC_N" = 0 ]; then : > "$D/recents_unsupported"; RC_OFF=1; fi
+}
+
+if [ "$1" = recents ]; then
+    now=$(date +%s)
+    load_games; fg_scan; read_avail; b=$AVAIL
+    do_recents; read_avail
+    if [ "$RC_OFF" = 1 ]; then
+        echo "Recents cleanup is not supported on this ROM (am stack remove failed). Delete $D/recents_unsupported to retry."
+    else
+        echo "Recents cleared: ${RC_N} ($(tr '\n' ' ' < "$D/last_recents")) skipped=${RC_SKIP} | RAM avail ${b}% -> ${AVAIL}%"
+    fi
+    log "recents: ${b}->${AVAIL}% cleared=$RC_N skipped=$RC_SKIP off=$RC_OFF"
+    exit 0
+fi
+
+if [ "$1" = clean ]; then
+    now=$(date +%s)
+    load_games; fg_scan; read_avail; b=$AVAIL
+    build_cands "$CACHED_ADJ" 0; trim_top 10
+    reclaim 60 "$CACHED_ADJ" 0 30
+    deep_clean
+    _kd=${DEAD:-$KILLED}
+    do_recents; read_avail
+    echo "RAM avail: ${b}% -> ${AVAIL}% (killed ${_kd}, cleared ${RC_N})"
+    log "clean: ${b}->${AVAIL}% killed=$_kd cleared=$RC_N skipped=$RC_SKIP off=$RC_OFF"
+    exit 0
+fi
+
 if [ "$1" = once ] && [ "$2" = game ]; then
     now=$(date +%s)
     GAME_SAFE=0
@@ -584,7 +646,7 @@ if [ "$1" = once ]; then
     build_cands "$CACHED_ADJ" 0; trim_top 10
     reclaim 60 "$CACHED_ADJ" 0 30
     deep_clean; read_avail
-    echo "RAM avail: ${b}% -> ${AVAIL}% (killed ${KILLED}: $(tr '\n' ' ' < "$D/last_kill"))"
+    echo "RAM avail: ${b}% -> ${AVAIL}% (killed ${DEAD:-$KILLED}: $(tr '\n' ' ' < "$D/last_kill"))"
     log "once: ${b}->${AVAIL}% killed=$KILLED"
     exit 0
 fi

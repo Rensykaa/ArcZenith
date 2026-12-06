@@ -1036,13 +1036,13 @@ class ZXSidePanelStateHolder {
             if (tool.active) return
             quickTools[idx] = tool.copy(active = true)
             showToast("Cleaning memory...", tool.icon)
-            com.topjohnwu.superuser.Shell.cmd("sh /data/adb/modules/AZenith/ramd/ram_daemon.sh once").submit { result ->
+            com.topjohnwu.superuser.Shell.cmd("sh /data/adb/modules/AZenith/ramd/ram_daemon.sh clean").submit { result ->
                 val line = result.out.lastOrNull { it.startsWith("RAM avail:") }
-                val m = line?.let { Regex("""RAM avail: (\d+)% -> (\d+)%(?:.*killed (\d+))?""").find(it) }
+                val m = line?.let { Regex("""RAM avail: (\d+)% -> (\d+)%(?:.*killed (\d+))?(?:.*cleared (\d+))?""").find(it) }
                 val msg = if (m != null) {
-                    val killed = m.groupValues[3]
-                    "Memory cleaned: RAM avail ${m.groupValues[1]}% -> ${m.groupValues[2]}%" +
-                        if (killed.isNotEmpty()) " ($killed apps closed)" else ""
+                    val n = m.groupValues[4].takeIf { it.isNotEmpty() && it != "0" } ?: m.groupValues[3]
+                    "Free RAM from ${m.groupValues[1]}% to ${m.groupValues[2]}%" +
+                        if (n.isNotEmpty()) " ($n apps)" else ""
                 } else {
                     "Memory cleanup failed"
                 }
