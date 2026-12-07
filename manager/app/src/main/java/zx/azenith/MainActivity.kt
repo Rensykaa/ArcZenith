@@ -880,6 +880,11 @@ fun MainScreen(fromTileType: String? = null) {
                             ActivityLauncherScreen(navController)
                         }
                     }
+                    composable("processmanager") {
+                        zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
+                            ProcessManagerScreen(navController)
+                        }
+                    }
                     composable("governorsettings") {
                         zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
                             GovSettings(navController)

@@ -137,6 +137,8 @@
     <string name="activity_launcher_search">Search</string>
     <string name="activity_launcher_exported">Exported</string>
     <string name="activity_launcher_private">Not exported</string>
+    <string name="process_manager">Process Manager</string>
+    <string name="process_manager_desc">View and stop running processes</string>
     <string name="gamespace_active_profiles">Active Profiles</string>
     <string name="gamespace_all_apps">All Apps</string>
     <string name="gamespace_boot_link">Linking to the ArcZenith daemon</string>
