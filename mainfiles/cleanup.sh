@@ -50,6 +50,10 @@ cleanup_modules() {
         done
         sh "/data/adb/modules/AZenith/ramd/mapping.sh" restore_optin >/dev/null 2>&1
     fi
+    # Google Play services background limit (gmsbg): stop its watcher, put the appops mode back
+    if [ -f "/data/adb/modules/AZenith/ramd/gms_bg.sh" ]; then
+        sh "/data/adb/modules/AZenith/ramd/gms_bg.sh" stop >/dev/null 2>&1
+    fi
     rm -rf "/data/local/tmp/vixun"
 
     rm -rf \

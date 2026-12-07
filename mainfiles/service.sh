@@ -30,7 +30,7 @@ done
 # fork_toggles survives that. File wins when it has a value; props only seed keys the file lacks.
 FT=/data/adb/.config/AZenith/fork_toggles
 mkdir -p "${FT%/*}" 2>/dev/null
-for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead; do
+for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead gmsbg; do
     _f=$(sed -n "s/^$_k=//p" "$FT" 2>/dev/null | tail -n 1)
     _p=$(getprop "persist.sys.azenithconf.$_k")
     case "$_f" in
@@ -79,6 +79,7 @@ STATE=$(getprop sys.azenith.state)
 # Boot notification: one message, tagged AZenith (opt-out: /data/local/tmp/vixun/no_boot_notify)
 [ -f "$MODDIR/ramd/notify_boot.sh" ] && sh "$MODDIR/ramd/notify_boot.sh" >/dev/null 2>&1 &
 [ -f "$MODDIR/ramd/compile_apps.sh" ] && sh "$MODDIR/ramd/compile_apps.sh" >/dev/null 2>&1 &
+[ -f "$MODDIR/ramd/gms_bg.sh" ] && sh "$MODDIR/ramd/gms_bg.sh" >/dev/null 2>&1 &
 
 # Exec Binder Companion Daemon
 "$BIN_MON"

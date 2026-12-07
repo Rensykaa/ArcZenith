@@ -248,6 +248,7 @@ pub fn migrate_props_to_json_once() {
         "persist.sys.azenithconf.screensaveroff",
         "persist.sys.azenithconf.blescanoff",
         "persist.sys.azenithconf.gearhead",
+        "persist.sys.azenithconf.gmsbg",
     ];
     let mut to_delete: Vec<String> = collected
         .into_iter()

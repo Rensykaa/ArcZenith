@@ -697,6 +697,14 @@ object SearchIndex {
             target = SearchTarget.Route("preferenced")
         ),
         SearchEntry(
+            id = "prefs.gms_bg",
+            titleRes = R.string.prefs_gms_bg_title,
+            summaryRes = R.string.prefs_gms_bg_desc,
+            icon = Icons.Rounded.CloudOff,
+            group = SearchGroup.Prefs,
+            target = SearchTarget.Route("preferenced")
+        ),
+        SearchEntry(
             id = "prefs.ramd",
             titleRes = R.string.prefs_ramd_title,
             summaryRes = R.string.prefs_ramd_desc,

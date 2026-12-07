@@ -371,7 +371,7 @@ if [ -z "$(getprop persist.sys.azenithconf.debloat)" ]; then
 fi
 
 # Opt-in Transsion tweaks: default OFF, never auto-on
-for _k in hdroff hapticoff screensaveroff blescanoff gearhead; do
+for _k in hdroff hapticoff screensaveroff blescanoff gearhead gmsbg; do
 	if [ -z "$(getprop persist.sys.azenithconf."$_k")" ]; then
 		setprop "persist.sys.azenithconf.$_k" 0 || resetprop -p "persist.sys.azenithconf.$_k" 0
 	fi
@@ -380,7 +380,7 @@ done
 # Mirror fork toggles to a file the ROM cannot roll back (seeds only keys the file lacks)
 _ft=/data/adb/.config/AZenith/fork_toggles
 mkdir -p "${_ft%/*}" 2>/dev/null
-for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead; do
+for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead gmsbg; do
 	grep -q "^$_k=" "$_ft" 2>/dev/null && continue
 	_p=$(getprop "persist.sys.azenithconf.$_k")
 	case "$_p" in 0|1) echo "$_k=$_p" >> "$_ft" ;; *) ;; esac

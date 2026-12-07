@@ -97,6 +97,7 @@ private val PREFS_ROW_ITEMS: Map<String, Int> = mapOf(
     "prefs.ble_scan_off" to 2,
     "prefs.debloat" to 2,
     "prefs.debloat_gearhead" to 2,
+    "prefs.gms_bg" to 2,
     "prefs.gpu_mali" to 2,
     "prefs.haptic_off" to 2,
     "prefs.hdr_off" to 2,
@@ -157,6 +158,7 @@ fun PreferenceTweakScreen(navController: NavController) {
     var screensaverst by remember { mutableStateOf<Boolean?>(null) }
     var blescanst by remember { mutableStateOf<Boolean?>(null) }
     var gearheadst by remember { mutableStateOf<Boolean?>(null) }
+    var gmsbgst by remember { mutableStateOf<Boolean?>(null) }
 
     // Load all properties asynchronously - skeleton shows immediately while loading
     LaunchedEffect(Unit) {
@@ -181,13 +183,14 @@ fun PreferenceTweakScreen(navController: NavController) {
         screensaverst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.screensaveroff") == "1" }
         blescanst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.blescanoff") == "1" }
         gearheadst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.gearhead") == "1" }
+        gmsbgst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.gmsbg") == "1" }
 
         // Capture baselines after all values are loaded
         if (socType != null && schedTunes != null && sflstate != null && jitstate != null && 
             malischedstate != null && waltTunes != null && DTraces != null && dlogcat != null && distherm != null &&
             ramdstate != null && sysperfstate != null && telemetryst != null && taskprofilest != null &&
             debloatstate != null && hdrst != null && hapticst != null && screensaverst != null &&
-            blescanst != null && gearheadst != null) {
+            blescanst != null && gearheadst != null && gmsbgst != null) {
             RebootManager.captureBaselineOnce("pref_schedtunes", schedTunes!!)
             RebootManager.captureBaselineOnce("pref_SFL", sflstate!!)
             RebootManager.captureBaselineOnce("pref_justintime", jitstate!!)
@@ -279,7 +282,7 @@ fun PreferenceTweakScreen(navController: NavController) {
                                 malischedstate != null && waltTunes != null && DTraces != null && dlogcat != null && distherm != null &&
                                 ramdstate != null && sysperfstate != null && telemetryst != null && taskprofilest != null &&
                                 debloatstate != null && hdrst != null && hapticst != null && screensaverst != null &&
-                                blescanst != null && gearheadst != null) {
+                                blescanst != null && gearheadst != null && gmsbgst != null) {
 
                                 val isMediaTek   = socType == "mediatek"
                                 val isSnapdragon = socType == "qualcomm"
@@ -590,6 +593,22 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                             )
                                     }
                                 }
+                                }
+                            }
+
+                            add {
+                                JumpRow(activeId = jumpPulse, entryId = "prefs.gms_bg") {
+                                    ExpressiveSwitchItem(
+                                        icon = Icons.Rounded.CloudOff,
+                                        title = stringResource(R.string.prefs_gms_bg_title),
+                                        summary = stringResource(R.string.prefs_gms_bg_desc),
+                                        checked = gmsbgst!!,
+                                        enabled = true,
+                                        onCheckedChange = { isChecked ->
+                                            gmsbgst = isChecked
+                                            PropertyUtils.set("persist.sys.azenithconf.gmsbg", if (isChecked) "1" else "0")
+                                        }
+                                    )
                                 }
                             }
 

@@ -62,6 +62,10 @@ rm -f "/data/local/tmp/vixun/debloat.done" "/data/local/tmp/vixun/debloat.log"
 if [ -f "/data/adb/modules/AZenith/ramd/mapping.sh" ]; then
     sh "/data/adb/modules/AZenith/ramd/mapping.sh" restore_optin >/dev/null 2>&1
 fi
+# Google Play services background limit (gmsbg): stop its watcher, put the appops mode back
+if [ -f "/data/adb/modules/AZenith/ramd/gms_bg.sh" ]; then
+    sh "/data/adb/modules/AZenith/ramd/gms_bg.sh" stop >/dev/null 2>&1
+fi
 rm -rf "/data/local/tmp/vixun"
 
 pm uninstall zx.azenith >/dev/null 2>&1 &
