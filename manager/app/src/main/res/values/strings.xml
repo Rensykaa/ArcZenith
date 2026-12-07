@@ -132,6 +132,11 @@
     <string name="ram_whitelist_search">Search apps</string>
     <string name="ram_whitelist_empty">No apps added</string>
     <string name="ram_whitelist_back">Back</string>
+    <string name="activity_launcher">Activity Launcher</string>
+    <string name="activity_launcher_desc">Open any activity of installed apps</string>
+    <string name="activity_launcher_search">Search</string>
+    <string name="activity_launcher_exported">Exported</string>
+    <string name="activity_launcher_private">Not exported</string>
     <string name="gamespace_active_profiles">Active Profiles</string>
     <string name="gamespace_all_apps">All Apps</string>
     <string name="gamespace_boot_link">Linking to the ArcZenith daemon</string>

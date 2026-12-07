@@ -22,6 +22,7 @@
 
 package zx.azenith.ui.mainscreens
 
+import androidx.compose.material.icons.rounded.RocketLaunch
 import zx.azenith.ui.theme.azShape
 
 
@@ -510,6 +511,17 @@ fun TweakScreen(
                                         focusIndex = 4
                                     )
                                 }
+                            }
+                            add {
+                                ExpressiveListItem(
+                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.RocketLaunch) },
+                                    onClick = { navController.navigate("activitylauncher") },
+                                    headlineContent = { Text(stringResource(R.string.activity_launcher)) },
+                                    supportingContent = { Text(stringResource(R.string.activity_launcher_desc)) },
+                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                    focusKey = "tweaks.activity_launcher",
+                                    focusIndex = 4
+                                )
                             }
                             add {
                                 JumpRow(activeId = jumpPulse, entryId = "tweaks.governors") {

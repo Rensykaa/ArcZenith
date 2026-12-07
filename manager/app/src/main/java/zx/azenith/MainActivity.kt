@@ -875,6 +875,11 @@ fun MainScreen(fromTileType: String? = null) {
                             FpsGoSettings(navController)
                         }
                     }
+                    composable("activitylauncher") {
+                        zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
+                            ActivityLauncherScreen(navController)
+                        }
+                    }
                     composable("governorsettings") {
                         zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
                             GovSettings(navController)
