@@ -885,6 +885,11 @@ fun MainScreen(fromTileType: String? = null) {
                             ProcessManagerScreen(navController)
                         }
                     }
+                    composable("settingseditor") {
+                        zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
+                            SettingsEditorScreen(navController)
+                        }
+                    }
                     composable("governorsettings") {
                         zx.azenith.ui.component.ScreenWrapper(navController = navController, animatedVisibilityScope = this) {
                             GovSettings(navController)

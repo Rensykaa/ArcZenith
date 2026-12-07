@@ -22,6 +22,7 @@
 
 package zx.azenith.ui.mainscreens
 
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.RocketLaunch
 import zx.azenith.ui.theme.azShape
@@ -532,6 +533,17 @@ fun TweakScreen(
                                     supportingContent = { Text(stringResource(R.string.process_manager_desc)) },
                                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                                     focusKey = "tweaks.process_manager",
+                                    focusIndex = 4
+                                )
+                            }
+                            add {
+                                ExpressiveListItem(
+                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.Tune) },
+                                    onClick = { navController.navigate("settingseditor") },
+                                    headlineContent = { Text(stringResource(R.string.settings_editor)) },
+                                    supportingContent = { Text(stringResource(R.string.settings_editor_desc)) },
+                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                    focusKey = "tweaks.settings_editor",
                                     focusIndex = 4
                                 )
                             }
