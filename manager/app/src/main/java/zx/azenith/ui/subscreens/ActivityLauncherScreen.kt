@@ -30,7 +30,7 @@ import zx.azenith.ui.component.*
 import zx.azenith.ui.navigation.safePopBackStack
 import zx.azenith.ui.theme.azShape
 
-private data class LaunchApp(val pkg: String, val label: String)
+private data class LaunchApp(val pkg: String, val label: String, val system: Boolean)
 private data class LaunchActivity(val name: String, val exported: Boolean)
 
 private fun shq(s: String) = "'" + s.replace("'", "'\\''") + "'"
@@ -43,11 +43,15 @@ fun ActivityLauncherScreen(navController: NavController) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var selected by remember { mutableStateOf<LaunchApp?>(null) }
     var query by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf("User") }
+    val prefs = remember { context.getSharedPreferences("activity_launcher", 0) }
+    var favs by remember { mutableStateOf(prefs.getStringSet("fav", emptySet()).orEmpty().toSet()) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
     val apps by produceState(emptyList<LaunchApp>()) {
         value = withContext(Dispatchers.IO) {
             pm.getInstalledApplications(0)
-                .map { LaunchApp(it.packageName, it.loadLabel(pm).toString()) }
+                .map { LaunchApp(it.packageName, it.loadLabel(pm).toString(), it.flags and 1 != 0) }
                 .sortedBy { it.label.lowercase() }
         }
     }
@@ -115,6 +119,13 @@ fun ActivityLauncherScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
             )
             val app = selected
+            if (app == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("User", "System", "All").forEach {
+                        FilterChip(selected = type == it, onClick = { type = it }, label = { Text(it) })
+                    }
+                }
+            }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(
@@ -123,7 +134,10 @@ fun ActivityLauncherScreen(navController: NavController) {
             ) {
                 if (app == null) {
                     items(
-                        apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) },
+                        apps.filter {
+                            (type == "All" || it.system == (type == "System")) &&
+                                (it.label.contains(query, true) || it.pkg.contains(query, true))
+                        }.sortedByDescending { a -> favs.any { it.startsWith(a.pkg + "/") } },
                         key = { it.pkg }
                     ) { item ->
                         val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.pkg) {
@@ -133,17 +147,36 @@ fun ActivityLauncherScreen(navController: NavController) {
                                 }.getOrNull()
                             }
                         }
-                        LaunchRow(item.label, item.pkg, { selected = item; query = "" }) {
+                        LaunchRow(item.label, item.pkg, { selected = item; query = "" }, leading = {
                             Box(Modifier.size(40.dp)) { icon?.let { Image(it, null) } }
-                        }
+                        })
                     }
                 } else {
-                    items(activities.filter { it.name.contains(query, true) }, key = { it.name }) { act ->
+                    items(
+                        activities.filter { it.name.contains(query, true) }
+                            .sortedByDescending { "${app.pkg}/${it.name}" in favs },
+                        key = { it.name }
+                    ) { act ->
+                        val id = "${app.pkg}/${act.name}"
                         val state = stringResource(
                             if (act.exported) R.string.activity_launcher_exported
                             else R.string.activity_launcher_private
                         )
-                        LaunchRow(act.name.substringAfterLast('.'), "$state\n${act.name}", { start(app.pkg, act.name) })
+                        LaunchRow(
+                            act.name.substringAfterLast('.'), "$state\n${act.name}", { start(app.pkg, act.name) },
+                            trailing = {
+                                Column {
+                                    TextButton(onClick = {
+                                        favs = if (id in favs) favs - id else favs + id
+                                        prefs.edit().putStringSet("fav", favs).apply()
+                                    }) { Text(if (id in favs) "★" else "☆") }
+                                    TextButton(onClick = {
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(id))
+                                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                    }) { Text("Copy") }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -156,12 +189,14 @@ private fun LaunchRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         leadingContent = leading,
+        trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.clip(azShape(18.dp)).clickable(onClick = onClick)
     )
