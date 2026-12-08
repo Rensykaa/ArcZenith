@@ -10,6 +10,9 @@ import android.system.Os
 import android.system.OsConstants
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -99,7 +102,7 @@ fun ProcessManagerScreen(navController: NavController) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var procs by remember { mutableStateOf(emptyList<Proc>()) }
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
+    var filter by remember { mutableStateOf("App") }
     var byRam by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Proc?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }
@@ -163,6 +166,16 @@ fun ProcessManagerScreen(navController: NavController) {
                 }
                 AssistChip(onClick = { byRam = !byRam }, label = { Text(if (byRam) "RAM" else "CPU") })
             }
+            val mem = remember(procs) {
+                android.app.ActivityManager.MemoryInfo().also {
+                    context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it)
+                }
+            }
+            Text(
+                "RAM used ${(mem.totalMem - mem.availMem) / 1048576} / ${mem.totalMem / 1048576} MB · ${shown.size} shown",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(vertical = 6.dp)
+            )
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(
@@ -170,9 +183,19 @@ fun ProcessManagerScreen(navController: NavController) {
                 )
             ) {
                 items(shown, key = { it.pid }) { p ->
+                    val app by produceState<Pair<String, androidx.compose.ui.graphics.ImageBitmap>?>(null, p.pid, p.args) {
+                        value = if (!p.isApp) null else withContext(Dispatchers.IO) {
+                            runCatching {
+                                val pm = context.packageManager
+                                val info = pm.getApplicationInfo(p.name.substringBefore(':'), 0)
+                                info.loadLabel(pm).toString() to info.loadIcon(pm).toBitmap(96, 96).asImageBitmap()
+                            }.getOrNull()
+                        }
+                    }
                     ListItem(
-                        headlineContent = { Text(p.name, maxLines = 1) },
-                        supportingContent = { Text("PID ${p.pid} · UID ${p.uid}") },
+                        leadingContent = { Box(Modifier.size(40.dp)) { app?.let { Image(it.second, null) } } },
+                        headlineContent = { Text(app?.first ?: p.name, maxLines = 1) },
+                        supportingContent = { Text("${p.name}\nPID ${p.pid} · UID ${p.uid}") },
                         trailingContent = { Text("%.1f%%\n%d MB".format(p.cpu, p.rss * pageKb / 1024)) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier.clip(azShape(18.dp)).clickable { selected = p }
