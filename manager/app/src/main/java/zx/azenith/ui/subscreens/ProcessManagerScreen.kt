@@ -152,20 +152,9 @@ fun ProcessManagerScreen(navController: NavController) {
         containerColor = ScaffoldContainerColor(MaterialTheme.colorScheme.surface)
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = 16.dp)) {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                placeholder = { Text("Search name or PID") },
-                shape = azShape(26.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-            )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("All", "App", "System", "Root").forEach {
-                    FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it) })
-                }
-                AssistChip(onClick = { byRam = !byRam }, label = { Text(if (byRam) "RAM" else "CPU") })
-            }
+            ZxSearchField(query, { query = it }, "Search name or PID")
+            ZxChips(listOf("All", "App", "System", "Root"), filter) { filter = it }
+            TextButton(onClick = { byRam = !byRam }) { Text(if (byRam) "Sort: RAM" else "Sort: CPU") }
             val mem = remember(procs) {
                 android.app.ActivityManager.MemoryInfo().also {
                     context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it)
@@ -176,13 +165,15 @@ fun ProcessManagerScreen(navController: NavController) {
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(
-                    bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                )
-            ) {
-                items(shown, key = { it.pid }) { p ->
+            val listPadding = PaddingValues(
+                top = 8.dp,
+                bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
+            ExpressiveLazyList(
+                contentPadding = listPadding,
+                key = { it.pid },
+                items = shown,
+                itemContent = { p ->
                     val app by produceState<Pair<String, androidx.compose.ui.graphics.ImageBitmap>?>(null, p.pid, p.args) {
                         value = if (!p.isApp) null else withContext(Dispatchers.IO) {
                             runCatching {
@@ -192,16 +183,15 @@ fun ProcessManagerScreen(navController: NavController) {
                             }.getOrNull()
                         }
                     }
-                    ListItem(
+                    ExpressiveListItem(
+                        onClick = { selected = p },
                         leadingContent = { Box(Modifier.size(40.dp)) { app?.let { Image(it.second, null) } } },
                         headlineContent = { Text(app?.first ?: p.name, maxLines = 1) },
                         supportingContent = { Text("${p.name}\nPID ${p.pid} · UID ${p.uid}") },
-                        trailingContent = { Text("%.1f%%\n%d MB".format(p.cpu, p.rss * pageKb / 1024)) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.clip(azShape(18.dp)).clickable { selected = p }
+                        trailingContent = { Text("%.1f%%\n%d MB".format(p.cpu, p.rss * pageKb / 1024)) }
                     )
                 }
-            }
+            )
         }
     }
 
@@ -209,27 +199,35 @@ fun ProcessManagerScreen(navController: NavController) {
         val detail by produceState("...", p.pid) { value = withContext(Dispatchers.IO) { readDetail(p.pid) } }
         val signal = confirm
         val close = { selected = null; confirm = null }
-        AlertDialog(
-            onDismissRequest = close,
-            title = { Text(if (signal == null) p.name else "Send $signal to ${p.name}?") },
-            text = { Text(if (p.protectedProc) "Protected process\n\n${p.args}\n$detail" else "${p.args}\n$detail") },
-            confirmButton = {
+        CustomContentDialog(
+            visible = true,
+            title = if (signal == null) p.name else "Send $signal to ${p.name}?",
+            onDismiss = close,
+            onConfirm = {
                 if (signal != null) {
-                    TextButton(onClick = {
-                        close()
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { killProc(p, signal) }
-                            Toast.makeText(context, if (ok) "Signal sent" else "Failed", Toast.LENGTH_SHORT).show()
-                        }
-                    }) { Text("Yes") }
-                } else if (!p.protectedProc) {
-                    Row {
-                        TextButton(onClick = { confirm = "TERM" }) { Text("Stop") }
-                        TextButton(onClick = { confirm = "KILL" }) { Text("Force kill") }
+                    close()
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { killProc(p, signal) }
+                        Toast.makeText(context, if (ok) "Signal sent" else "Failed", Toast.LENGTH_SHORT).show()
                     }
+                } else if (p.protectedProc) {
+                    close()
+                } else {
+                    confirm = "TERM"
                 }
             },
-            dismissButton = { TextButton(onClick = close) { Text("Close") } }
-        )
+            confirmText = if (signal != null) "Yes" else if (p.protectedProc) "OK" else "Stop",
+            dismissText = "Close"
+        ) {
+            ZxDialogBody {
+                Text(
+                    (if (p.protectedProc) "Protected process\n\n" else "") + "${p.args}\n$detail",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (signal == null && !p.protectedProc) {
+                    TextButton(onClick = { confirm = "KILL" }) { Text("Force kill") }
+                }
+            }
+        }
     }
 }

@@ -143,16 +143,8 @@ fun SettingsEditorScreen(navController: NavController) {
         containerColor = ScaffoldContainerColor(MaterialTheme.colorScheme.surface)
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = 16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SETTING_TABS.forEach {
-                    FilterChip(selected = ns == it, onClick = { ns = it }, label = { Text(it) })
-                }
-            }
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                placeholder = { Text("Search key or value") },
-                shape = azShape(26.dp), modifier = Modifier.fillMaxWidth()
-            )
+            ZxChips(SETTING_TABS, ns) { ns = it }
+            ZxSearchField(query, { query = it }, "Search key or value")
             Row {
                 TextButton(enabled = !readOnly, onClick = {
                     key = ""; value = ""; isNew = true; editing = true
@@ -164,82 +156,76 @@ fun SettingsEditorScreen(navController: NavController) {
                     }
                 }) { Text("Undo last change") }
             }
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(
-                    bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                )
-            ) {
-                items(entries, key = { it.key }) { entry ->
-                    ListItem(
-                        headlineContent = { Text(entry.key) },
-                        supportingContent = { Text(entry.value, maxLines = 3) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.clip(azShape(18.dp)).clickable {
+            val listPadding = PaddingValues(
+                top = 8.dp,
+                bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
+            ExpressiveLazyList(
+                contentPadding = listPadding,
+                key = { it.key },
+                items = entries,
+                itemContent = { entry ->
+                    ExpressiveListItem(
+                        onClick = {
                             key = entry.key; value = entry.value; isNew = false; editing = true
-                        }
+                        },
+                        headlineContent = { Text(entry.key) },
+                        supportingContent = { Text(entry.value, maxLines = 3) }
                     )
                 }
-            }
+            )
         }
     }
 
     if (editing) {
         val close = { editing = false; pending = null }
         val validKey = key.isNotEmpty() && key.none { it.isWhitespace() || it == '=' }
-        AlertDialog(
-            onDismissRequest = close,
-            title = {
-                Text(
-                    when (pending) {
-                        "save" -> "Write $ns setting?"
-                        "delete" -> "Delete $ns setting?"
-                        else -> if (readOnly) "Property (read only)" else "$ns setting"
-                    }
-                )
+        CustomContentDialog(
+            visible = true,
+            title = when (pending) {
+                "save" -> "Write $ns setting?"
+                "delete" -> "Delete $ns setting?"
+                else -> "$ns setting"
             },
-            text = {
-                Column {
-                    if (pending != null) {
-                        Text("$key\n\nWrong values can break system features." +
-                            if (ns == "prop") "\nro.* resets on reboot, persist.* stays." else "")
-                    } else {
-                        OutlinedTextField(key, { key = it }, readOnly = !isNew, label = { Text("Key") })
-                        OutlinedTextField(value, { value = it }, readOnly = readOnly, label = { Text("Value") })
+            onDismiss = close,
+            confirmEnabled = validKey,
+            confirmText = if (pending == null) "Save" else "Yes",
+            dismissText = "Close",
+            onConfirm = {
+                if (pending == null) {
+                    pending = "save"
+                } else {
+                    val space = ns
+                    val name = key
+                    val newValue = if (pending == "delete") null else value
+                    close()
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { changeSetting(historyFile, space, name, newValue) }
+                        toast(if (ok) "Done" else "Failed")
+                        version++
                     }
-                }
-            },
-            confirmButton = {
-                if (!readOnly) Row {
-                    if (pending == null) {
-                        if (!isNew && ns != "prop") TextButton(onClick = { pending = "delete" }) { Text("Delete") }
-                        TextButton(enabled = validKey, onClick = { pending = "save" }) { Text("Save") }
-                    } else {
-                        TextButton(onClick = {
-                            val space = ns
-                            val name = key
-                            val newValue = if (pending == "delete") null else value
-                            close()
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) {
-                                    changeSetting(historyFile, space, name, newValue)
-                                }
-                                toast(if (ok) "Done" else "Failed")
-                                version++
-                            }
-                        }) { Text("Yes") }
-                    }
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
-                        toast("Value copied")
-                    }) { Text("Copy") }
-                    TextButton(onClick = close) { Text("Close") }
                 }
             }
-        )
+        ) {
+            ZxDialogBody {
+                if (pending != null) {
+                    Text(
+                        "$key\n\nWrong values can break system features." +
+                            if (ns == "prop") "\nro.* resets on reboot, persist.* stays." else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    OutlinedTextField(key, { key = it }, readOnly = !isNew, label = { Text("Key") })
+                    OutlinedTextField(value, { value = it }, label = { Text("Value") })
+                    Row {
+                        TextButton(onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
+                            toast("Value copied")
+                        }) { Text("Copy") }
+                        if (!isNew && ns != "prop") TextButton(onClick = { pending = "delete" }) { Text("Delete") }
+                    }
+                }
+            }
+        }
     }
 }

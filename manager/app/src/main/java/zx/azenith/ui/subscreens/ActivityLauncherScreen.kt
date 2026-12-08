@@ -110,36 +110,24 @@ fun ActivityLauncherScreen(navController: NavController) {
                 .padding(top = padding.calculateTopPadding())
                 .padding(horizontal = 16.dp)
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.activity_launcher_search)) },
-                singleLine = true,
-                shape = azShape(26.dp),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            )
+            ZxSearchField(query, { query = it }, stringResource(R.string.activity_launcher_search))
             val app = selected
             if (app == null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("User", "System", "All").forEach {
-                        FilterChip(selected = type == it, onClick = { type = it }, label = { Text(it) })
-                    }
-                }
+                ZxChips(listOf("User", "System", "All"), type) { type = it }
             }
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(
-                    bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                )
-            ) {
-                if (app == null) {
-                    items(
-                        apps.filter {
-                            (type == "All" || it.system == (type == "System")) &&
-                                (it.label.contains(query, true) || it.pkg.contains(query, true))
-                        }.sortedByDescending { a -> favs.any { it.startsWith(a.pkg + "/") } },
-                        key = { it.pkg }
-                    ) { item ->
+            val listPadding = PaddingValues(
+                top = 8.dp,
+                bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
+            if (app == null) {
+                ExpressiveLazyList(
+                    contentPadding = listPadding,
+                    key = { it.pkg },
+                    items = apps.filter {
+                        (type == "All" || it.system == (type == "System")) &&
+                            (it.label.contains(query, true) || it.pkg.contains(query, true))
+                    }.sortedByDescending { a -> favs.any { it.startsWith(a.pkg + "/") } },
+                    itemContent = { item ->
                         val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.pkg) {
                             value = withContext(Dispatchers.IO) {
                                 runCatching {
@@ -151,12 +139,14 @@ fun ActivityLauncherScreen(navController: NavController) {
                             Box(Modifier.size(40.dp)) { icon?.let { Image(it, null) } }
                         })
                     }
-                } else {
-                    items(
-                        activities.filter { it.name.contains(query, true) }
-                            .sortedByDescending { "${app.pkg}/${it.name}" in favs },
-                        key = { it.name }
-                    ) { act ->
+                )
+            } else {
+                ExpressiveLazyList(
+                    contentPadding = listPadding,
+                    key = { it.name },
+                    items = activities.filter { it.name.contains(query, true) }
+                        .sortedByDescending { "${app.pkg}/${it.name}" in favs },
+                    itemContent = { act ->
                         val id = "${app.pkg}/${act.name}"
                         val state = stringResource(
                             if (act.exported) R.string.activity_launcher_exported
@@ -178,7 +168,7 @@ fun ActivityLauncherScreen(navController: NavController) {
                             }
                         )
                     }
-                }
+                )
             }
         }
     }
@@ -192,12 +182,11 @@ private fun LaunchRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    ListItem(
+    ExpressiveListItem(
+        onClick = onClick,
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         leadingContent = leading,
-        trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.clip(azShape(18.dp)).clickable(onClick = onClick)
+        trailingContent = trailing
     )
 }
