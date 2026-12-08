@@ -44,12 +44,14 @@ private fun listSettings(ns: String): Map<String, String> {
             re.find(line)?.let { map[it.groupValues[1]] = it.groupValues[2] }
         }
     } else {
+        // Baris baru hanya diawali "Row: N name="; sisanya lanjutan value multi-baris.
+        val row = Regex("^Row: \\d+ name=(.*?), value=(.*)$")
         var last: String? = null
-        Shell.cmd("settings list $ns").exec().out.forEach { line ->
-            val i = line.indexOf('=')
-            if (i > 0) {
-                last = line.substring(0, i)
-                map[line.substring(0, i)] = line.substring(i + 1)
+        Shell.cmd("content query --uri content://settings/$ns --projection name:value").exec().out.forEach { line ->
+            val m = row.find(line)
+            if (m != null) {
+                last = m.groupValues[1]
+                map[m.groupValues[1]] = m.groupValues[2]
             } else {
                 last?.let { map[it] = map[it] + "\n" + line }
             }

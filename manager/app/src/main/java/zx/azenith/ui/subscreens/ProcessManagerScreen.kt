@@ -10,6 +10,8 @@ import android.system.Os
 import android.system.OsConstants
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -152,7 +154,10 @@ fun ProcessManagerScreen(navController: NavController) {
                 placeholder = { Text("Search name or PID") },
                 shape = azShape(26.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 listOf("All", "App", "System", "Root").forEach {
                     FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it) })
                 }
