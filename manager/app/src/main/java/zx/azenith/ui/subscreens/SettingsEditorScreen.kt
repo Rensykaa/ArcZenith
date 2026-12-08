@@ -61,6 +61,13 @@ private fun listSettings(ns: String): Map<String, String> {
 }
 
 private fun writeSetting(ns: String, key: String, value: String?): Boolean {
+    if (ns == "prop") {
+        // Tanpa hapus, tanpa -p. ctl.* dan sys.powerctl bisa mematikan service/HP.
+        if (value == null || key.startsWith("ctl.") || key == "sys.powerctl") return false
+        val tool = if (key.startsWith("ro.")) "resetprop -n" else "setprop"
+        val set = Shell.cmd("$tool ${quoteArg(key)} ${quoteArg(value)}").exec().isSuccess
+        return set && Shell.cmd("getprop ${quoteArg(key)}").exec().out.joinToString("\n") == value
+    }
     val cmd = if (value == null) "settings delete $ns ${quoteArg(key)}"
     else "settings put $ns ${quoteArg(key)} ${quoteArg(value)}"
     return Shell.cmd(cmd).exec().isSuccess
@@ -84,16 +91,23 @@ private fun undoLast(file: File): String = runCatching {
     val item = history.getJSONObject(history.length() - 1)
     val key = item.getString("key")
     val old = if (item.isNull("old")) null else item.getString("old")
-    if (!writeSetting(item.getString("ns"), key, old)) return@runCatching "Undo failed"
+    val space = item.getString("ns")
+    // Prop baru tidak dihapus: persist dikosongkan, sisanya hilang setelah reboot.
+    val newProp = space == "prop" && old == null
+    val restore = if (newProp && key.startsWith("persist.")) "" else old
+    if (!(newProp && restore == null) && !writeSetting(space, key, restore)) {
+        return@runCatching "Undo failed"
+    }
     history.remove(history.length() - 1)
     file.writeText(history.toString())
-    "Restored $key"
+    if (newProp) "New prop kept until reboot or emptied: $key" else "Restored $key"
 }.getOrDefault("Undo failed")
 
 @Composable
 fun SettingsEditorScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val historyFile = remember { File(context.filesDir, "settings_undo.json") }
     var ns by remember { mutableStateOf("global") }
@@ -105,7 +119,7 @@ fun SettingsEditorScreen(navController: NavController) {
     var value by remember { mutableStateOf("") }
     // null = belum konfirmasi, "save" atau "delete" = menunggu konfirmasi
     var pending by remember { mutableStateOf<String?>(null) }
-    val readOnly = ns == "prop"
+    val readOnly = false
 
     val loaded by produceState("" to emptyMap<String, String>(), ns, version) {
         this.value = ns to withContext(Dispatchers.IO) { listSettings(ns) }
@@ -187,7 +201,8 @@ fun SettingsEditorScreen(navController: NavController) {
             text = {
                 Column {
                     if (pending != null) {
-                        Text("$key\n\nWrong values can break system features.")
+                        Text("$key\n\nWrong values can break system features." +
+                            if (ns == "prop") "\nro.* resets on reboot, persist.* stays." else "")
                     } else {
                         OutlinedTextField(key, { key = it }, readOnly = !isNew, label = { Text("Key") })
                         OutlinedTextField(value, { value = it }, readOnly = readOnly, label = { Text("Value") })
@@ -197,7 +212,7 @@ fun SettingsEditorScreen(navController: NavController) {
             confirmButton = {
                 if (!readOnly) Row {
                     if (pending == null) {
-                        if (!isNew) TextButton(onClick = { pending = "delete" }) { Text("Delete") }
+                        if (!isNew && ns != "prop") TextButton(onClick = { pending = "delete" }) { Text("Delete") }
                         TextButton(enabled = validKey, onClick = { pending = "save" }) { Text("Save") }
                     } else {
                         TextButton(onClick = {
@@ -216,7 +231,15 @@ fun SettingsEditorScreen(navController: NavController) {
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = close) { Text("Close") } }
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
+                        toast("Value copied")
+                    }) { Text("Copy") }
+                    TextButton(onClick = close) { Text("Close") }
+                }
+            }
         )
     }
 }
