@@ -54,6 +54,7 @@ cleanup_modules() {
     if [ -f "/data/adb/modules/AZenith/ramd/gms_bg.sh" ]; then
         sh "/data/adb/modules/AZenith/ramd/gms_bg.sh" stop >/dev/null 2>&1
     fi
+    rm -f /data/adb/.config/AZenith/fork_toggles
     rm -rf "/data/local/tmp/vixun"
 
     rm -rf \
