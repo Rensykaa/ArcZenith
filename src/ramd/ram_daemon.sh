@@ -1,5 +1,18 @@
 #!/system/bin/sh
-# AZenith - Adaptive RAM daemon (shell uid, no root needed)
+# Copyright 2026 Rensykaa
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ArcZenith - Adaptive RAM daemon (runs as root)
 # Modified by: Rensykaa (fork) - pushed notification tag/title under the AZenith name
 # usage: ram_daemon.sh [once|once game|stop|info|sessions [N]|fstrim|prio add|rm|list [pkg]|restrict add|rm|list [pkg]]  (no arg = run daemon)
 # Game RAM Guard (formerly "game mode"; RAM/priority only, no CPU/GPU): gamelist.txt + $D/gamelist + AZenith azenithApplist.json -> one soft sweep, no routine kill while playing; off: $D/no_gamemode
