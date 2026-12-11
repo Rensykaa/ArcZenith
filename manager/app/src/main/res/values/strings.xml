@@ -955,4 +955,9 @@
     <string name="tool_setting_title">%1$s setting</string>
     <string name="tool_warn_setting">%1$s\n\nWrong values can break system features.</string>
     <string name="tool_warn_prop">ro.* resets on reboot, persist.* stays.</string>
+    <string name="tool_filter_all">All</string>
+    <string name="tool_filter_app">App</string>
+    <string name="tool_filter_system">System</string>
+    <string name="tool_filter_root">Root</string>
+    <string name="tool_filter_user">User</string>
 </resources>

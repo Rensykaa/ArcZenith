@@ -114,7 +114,13 @@ fun ActivityLauncherScreen(navController: NavController) {
             ZxSearchField(query, { query = it }, stringResource(R.string.activity_launcher_search))
             val app = selected
             if (app == null) {
-                ZxChips(listOf("User", "System", "All"), type) { type = it }
+                ZxChips(
+                    listOf("User", "System", "All"), type,
+                    labels = listOf(
+                        stringResource(R.string.tool_filter_user), stringResource(R.string.tool_filter_system),
+                        stringResource(R.string.tool_filter_all)
+                    )
+                ) { type = it }
             }
             val listPadding = PaddingValues(
                 top = 8.dp,

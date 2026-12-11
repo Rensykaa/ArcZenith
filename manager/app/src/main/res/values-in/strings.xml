@@ -603,4 +603,9 @@
     <string name="tool_setting_title">Pengaturan %1$s</string>
     <string name="tool_warn_setting">%1$s\n\nNilai yang salah dapat merusak fitur sistem.</string>
     <string name="tool_warn_prop">ro.* kembali setelah reboot, persist.* tetap.</string>
+    <string name="tool_filter_all">Semua</string>
+    <string name="tool_filter_app">Aplikasi</string>
+    <string name="tool_filter_system">Sistem</string>
+    <string name="tool_filter_root">Root</string>
+    <string name="tool_filter_user">Pengguna</string>
 </resources>

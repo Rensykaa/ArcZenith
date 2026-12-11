@@ -155,7 +155,13 @@ fun ProcessManagerScreen(navController: NavController) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = 16.dp)) {
             ZxSearchField(query, { query = it }, stringResource(R.string.tool_search_pid))
-            ZxChips(listOf("All", "App", "System", "Root"), filter) { filter = it }
+            ZxChips(
+                listOf("All", "App", "System", "Root"), filter,
+                labels = listOf(
+                    stringResource(R.string.tool_filter_all), stringResource(R.string.tool_filter_app),
+                    stringResource(R.string.tool_filter_system), stringResource(R.string.tool_filter_root)
+                )
+            ) { filter = it }
             TextButton(onClick = { byRam = !byRam }) { Text(stringResource(if (byRam) R.string.tool_sort_ram else R.string.tool_sort_cpu)) }
             val mem = remember(procs) {
                 android.app.ActivityManager.MemoryInfo().also {

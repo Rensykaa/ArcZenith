@@ -36,12 +36,17 @@ fun ZxSearchField(value: String, onChange: (String) -> Unit, hint: String) {
 }
 
 @Composable
-fun ZxChips(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+fun ZxChips(
+    options: List<String>,
+    selected: String,
+    labels: List<String> = options,
+    onSelect: (String) -> Unit
+) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        options.forEach {
+        options.forEachIndexed { i, it ->
             Surface(
                 onClick = { onSelect(it) },
                 shape = azShape(20.dp),
@@ -51,7 +56,7 @@ fun ZxChips(options: List<String>, selected: String, onSelect: (String) -> Unit)
                 else MaterialTheme.colorScheme.onSurfaceVariant
             ) {
                 Text(
-                    it,
+                    labels.getOrElse(i) { it },
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                 )
