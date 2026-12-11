@@ -268,6 +268,30 @@ object SearchIndex {
             keywordsRes = listOf(R.string.section_CPUSettings, R.string.section_mali_gpu, R.string.io_settings)
         ),
         SearchEntry(
+            id = "tweaks.activity_launcher",
+            titleRes = R.string.activity_launcher,
+            summaryRes = R.string.activity_launcher_desc,
+            icon = Icons.Rounded.RocketLaunch,
+            group = SearchGroup.Tweaks,
+            target = SearchTarget.Route("activitylauncher")
+        ),
+        SearchEntry(
+            id = "tweaks.process_manager",
+            titleRes = R.string.process_manager,
+            summaryRes = R.string.process_manager_desc,
+            icon = Icons.Rounded.Memory,
+            group = SearchGroup.Tweaks,
+            target = SearchTarget.Route("processmanager")
+        ),
+        SearchEntry(
+            id = "tweaks.settings_editor",
+            titleRes = R.string.settings_editor,
+            summaryRes = R.string.settings_editor_desc,
+            icon = Icons.Rounded.Tune,
+            group = SearchGroup.Tweaks,
+            target = SearchTarget.Route("settingseditor")
+        ),
+        SearchEntry(
             id = "tweaks.refresh_rate",
             titleRes = R.string.refreshrates,
             icon = Icons.Rounded.WebStories,

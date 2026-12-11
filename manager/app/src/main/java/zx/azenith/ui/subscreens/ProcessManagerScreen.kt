@@ -99,6 +99,8 @@ fun ProcessManagerScreen(navController: NavController) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val sFailed = stringResource(R.string.tool_failed)
+    val sSignalSent = stringResource(R.string.tool_signal_sent)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var procs by remember { mutableStateOf(emptyList<Proc>()) }
     var query by remember { mutableStateOf("") }
@@ -152,16 +154,16 @@ fun ProcessManagerScreen(navController: NavController) {
         containerColor = ScaffoldContainerColor(MaterialTheme.colorScheme.surface)
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = 16.dp)) {
-            ZxSearchField(query, { query = it }, "Search name or PID")
+            ZxSearchField(query, { query = it }, stringResource(R.string.tool_search_pid))
             ZxChips(listOf("All", "App", "System", "Root"), filter) { filter = it }
-            TextButton(onClick = { byRam = !byRam }) { Text(if (byRam) "Sort: RAM" else "Sort: CPU") }
+            TextButton(onClick = { byRam = !byRam }) { Text(stringResource(if (byRam) R.string.tool_sort_ram else R.string.tool_sort_cpu)) }
             val mem = remember(procs) {
                 android.app.ActivityManager.MemoryInfo().also {
                     context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it)
                 }
             }
             Text(
-                "RAM used ${(mem.totalMem - mem.availMem) / 1048576} / ${mem.totalMem / 1048576} MB · ${shown.size} shown",
+                stringResource(R.string.tool_ram_used, (mem.totalMem - mem.availMem) / 1048576, mem.totalMem / 1048576, shown.size),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
@@ -201,14 +203,14 @@ fun ProcessManagerScreen(navController: NavController) {
         val close = { selected = null; confirm = null }
         CustomContentDialog(
             visible = true,
-            title = if (signal == null) p.name else "Send $signal to ${p.name}?",
+            title = if (signal == null) p.name else stringResource(R.string.tool_send_signal, signal, p.name),
             onDismiss = close,
             onConfirm = {
                 if (signal != null) {
                     close()
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { killProc(p, signal) }
-                        Toast.makeText(context, if (ok) "Signal sent" else "Failed", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (ok) sSignalSent else sFailed, Toast.LENGTH_SHORT).show()
                     }
                 } else if (p.protectedProc) {
                     close()
@@ -216,16 +218,16 @@ fun ProcessManagerScreen(navController: NavController) {
                     confirm = "TERM"
                 }
             },
-            confirmText = if (signal != null) "Yes" else if (p.protectedProc) "OK" else "Stop",
-            dismissText = "Close"
+            confirmText = stringResource(if (signal != null) R.string.tool_yes else if (p.protectedProc) R.string.tool_ok else R.string.tool_stop),
+            dismissText = stringResource(R.string.tool_close)
         ) {
             ZxDialogBody {
                 Text(
-                    (if (p.protectedProc) "Protected process\n\n" else "") + "${p.args}\n$detail",
+                    (if (p.protectedProc) stringResource(R.string.tool_protected) + "\n\n" else "") + "${p.args}\n$detail",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (signal == null && !p.protectedProc) {
-                    TextButton(onClick = { confirm = "KILL" }) { Text("Force kill") }
+                    TextButton(onClick = { confirm = "KILL" }) { Text(stringResource(R.string.tool_force_kill)) }
                 }
             }
         }

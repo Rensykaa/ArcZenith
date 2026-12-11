@@ -107,6 +107,9 @@ private fun undoLast(file: File): String = runCatching {
 fun SettingsEditorScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val sFailed = stringResource(R.string.tool_failed)
+    val sDone = stringResource(R.string.tool_done)
+    val sValueCopied = stringResource(R.string.tool_value_copied)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val historyFile = remember { File(context.filesDir, "settings_undo.json") }
@@ -144,17 +147,17 @@ fun SettingsEditorScreen(navController: NavController) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(horizontal = 16.dp)) {
             ZxChips(SETTING_TABS, ns) { ns = it }
-            ZxSearchField(query, { query = it }, "Search key or value")
+            ZxSearchField(query, { query = it }, stringResource(R.string.tool_search_setting))
             Row {
                 TextButton(enabled = !readOnly, onClick = {
                     key = ""; value = ""; isNew = true; editing = true
-                }) { Text("Add") }
+                }) { Text(stringResource(R.string.tool_add)) }
                 TextButton(onClick = {
                     scope.launch {
                         toast(withContext(Dispatchers.IO) { undoLast(historyFile) })
                         version++
                     }
-                }) { Text("Undo last change") }
+                }) { Text(stringResource(R.string.tool_undo)) }
             }
             val listPadding = PaddingValues(
                 top = 8.dp,
@@ -183,14 +186,14 @@ fun SettingsEditorScreen(navController: NavController) {
         CustomContentDialog(
             visible = true,
             title = when (pending) {
-                "save" -> "Write $ns setting?"
-                "delete" -> "Delete $ns setting?"
-                else -> "$ns setting"
+                "save" -> stringResource(R.string.tool_write_setting, ns)
+                "delete" -> stringResource(R.string.tool_delete_setting, ns)
+                else -> stringResource(R.string.tool_setting_title, ns)
             },
             onDismiss = close,
             confirmEnabled = validKey,
-            confirmText = if (pending == null) "Save" else "Yes",
-            dismissText = "Close",
+            confirmText = stringResource(if (pending == null) R.string.tool_save else R.string.tool_yes),
+            dismissText = stringResource(R.string.tool_close),
             onConfirm = {
                 if (pending == null) {
                     pending = "save"
@@ -201,7 +204,7 @@ fun SettingsEditorScreen(navController: NavController) {
                     close()
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { changeSetting(historyFile, space, name, newValue) }
-                        toast(if (ok) "Done" else "Failed")
+                        toast(if (ok) sDone else sFailed)
                         version++
                     }
                 }
@@ -210,19 +213,19 @@ fun SettingsEditorScreen(navController: NavController) {
             ZxDialogBody {
                 if (pending != null) {
                     Text(
-                        "$key\n\nWrong values can break system features." +
-                            if (ns == "prop") "\nro.* resets on reboot, persist.* stays." else "",
+                        stringResource(R.string.tool_warn_setting, key) +
+                            if (ns == "prop") "\n" + stringResource(R.string.tool_warn_prop) else "",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    OutlinedTextField(key, { key = it }, readOnly = !isNew, label = { Text("Key") })
-                    OutlinedTextField(value, { value = it }, label = { Text("Value") })
+                    OutlinedTextField(key, { key = it }, readOnly = !isNew, label = { Text(stringResource(R.string.tool_key)) })
+                    OutlinedTextField(value, { value = it }, label = { Text(stringResource(R.string.tool_value)) })
                     Row {
                         TextButton(onClick = {
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
-                            toast("Value copied")
-                        }) { Text("Copy") }
-                        if (!isNew && ns != "prop") TextButton(onClick = { pending = "delete" }) { Text("Delete") }
+                            toast(sValueCopied)
+                        }) { Text(stringResource(R.string.tool_copy)) }
+                        if (!isNew && ns != "prop") TextButton(onClick = { pending = "delete" }) { Text(stringResource(R.string.tool_delete)) }
                     }
                 }
             }

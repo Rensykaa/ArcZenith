@@ -40,6 +40,7 @@ fun ActivityLauncherScreen(navController: NavController) {
     val context = LocalContext.current
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
+    val sCopied = stringResource(R.string.tool_copied)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var selected by remember { mutableStateOf<LaunchApp?>(null) }
     var query by remember { mutableStateOf("") }
@@ -162,8 +163,8 @@ fun ActivityLauncherScreen(navController: NavController) {
                                     }) { Text(if (id in favs) "★" else "☆") }
                                     TextButton(onClick = {
                                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(id))
-                                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                                    }) { Text("Copy") }
+                                        Toast.makeText(context, sCopied, Toast.LENGTH_SHORT).show()
+                                    }) { Text(stringResource(R.string.tool_copy)) }
                                 }
                             }
                         )
