@@ -56,7 +56,7 @@ fun ZxChips(
                 else MaterialTheme.colorScheme.onSurfaceVariant
             ) {
                 Text(
-                    labels.getOrElse(i) { it },
+                    labels.getOrNull(i) ?: it,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                 )
