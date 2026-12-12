@@ -859,8 +859,32 @@ fn supervise() {
     }
 }
 
+/// Packages that always use the SurfaceFlinger source, regardless of the pinned flag or
+/// automatic selection. The uprobe source attaches to the focused app's own process, which
+/// some anti-cheat engines flag as process tampering; these games opt out of it entirely.
+const FORCE_SF_PACKAGES: &[&str] = &["com.garena.game.df"];
+
+/// Focused package from our own status file, without going through the uprobe module (which
+/// is 64-bit only). Pure text read, no BPF involved.
+fn focused_package() -> Option<String> {
+    let text = fs::read_to_string(crate::STATUS_FILE).ok()?;
+    let line = text.lines().find(|line| line.starts_with("focused_app "))?;
+    let mut fields = line.split_whitespace();
+    fields.next()?; // "focused_app"
+    let package = fields.next()?;
+    if package == "none" || package == "unknown" {
+        return None;
+    }
+    Some(package.to_string())
+}
+
 /// Source pinned by `<cfg>/debug/explicit_fps_mthd`, or `None` for automatic mode.
 fn explicit_method() -> Option<Method> {
+    if let Some(pkg) = focused_package() {
+        if FORCE_SF_PACKAGES.contains(&pkg.as_str()) {
+            return Some(Method::SurfaceFlinger);
+        }
+    }
     let raw = fs::read_to_string(METHOD_FLAG).ok()?;
     match raw.trim().to_ascii_lowercase().as_str() {
         "" => None,
