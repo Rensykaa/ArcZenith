@@ -1184,7 +1184,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsItems(
                     add {
                         JumpRow(activeId = jumpPulse, entryId = "pers.frosted") {
                             ExpressiveSwitchItem(
-                                icon = Icons.Filled.BlurOn,
+                                icon = Icons.Filled.BlurCircular,
                                 title = stringResource(R.string.str_frosted_glass),
                                 summary = stringResource(R.string.str_frosted_glass_summary),
                                 checked = isFrostedEnabled,

@@ -310,7 +310,7 @@ private fun AZenithSheet(
 
             // With blur on, an opted-in title rides in its own rounded pill
             // surface; the gate keeps it plain text on the opaque sheet.
-            if (titleBlurBoxed && isBlurEnabled) {
+            if (titleBlurBoxed && (isBlurEnabled || isFrostedEnabled)) {
                 SolidSectionBox(
                     shape = azShape(24.dp),
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),

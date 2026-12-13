@@ -89,7 +89,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
 
     val settingsPrefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var isBlurEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("expressive_blur_ui", false)) }
+    var isBlurEnabled by remember { mutableStateOf((settingsPrefs.getBoolean("expressive_blur_ui", false) || settingsPrefs.getBoolean("frosted_glass_ui", false))) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
@@ -113,7 +113,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
     
     LaunchedEffect(Unit) {
         viewModel.refreshAiMode()
-        isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
+        isBlurEnabled = (settingsPrefs.getBoolean("expressive_blur_ui", false) || settingsPrefs.getBoolean("frosted_glass_ui", false))
     }
 
     // Gamepad: Home has no search, so Square does nothing. Triangle toggles the

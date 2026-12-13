@@ -1255,7 +1255,7 @@ fun MainScreen(fromTileType: String? = null) {
                                         ?: R.string.app_name
                                 ),
                                 onItemSelected = onNavSelected,
-                                blurring = isBlurEnabled,
+                                blurring = isBlurEnabled || isFrostedEnabled,
                                 accentPanel = currentPersonalization().vibrantNav && !isBlurEnabled,
                                 scale = currentPersonalization().navScale,
                                 spacing = currentPersonalization().navSpacing,

@@ -148,7 +148,7 @@ fun AppFilterSheet(
             val settingsPrefs = remember(context) {
                 context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
             }
-            val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
+            val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false) || settingsPrefs.getBoolean("frosted_glass_ui", false)
             val sectionGap = if (isBlurEnabled) 2.dp else 16.dp
             val m = currentPersonalization().cornerMultiplier
 
