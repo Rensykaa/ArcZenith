@@ -201,6 +201,9 @@ fun ColorPaletteScreen(navController: NavController) {
     var isBlurEnabled by rememberSaveable {
         mutableStateOf(prefs.getBoolean("expressive_blur_ui", false))
     }
+    var isFrostedEnabled by rememberSaveable {
+        mutableStateOf(prefs.getBoolean("frosted_glass_ui", false))
+    }
     
     var useScrollAnimation by rememberSaveable {
         mutableStateOf(prefs.getBoolean("use_scroll_animation", true))
@@ -449,13 +452,20 @@ fun ColorPaletteScreen(navController: NavController) {
                         onBannerUpdated = { customBannerUri = it },
                         onBlurEnabledChange = {
                             isBlurEnabled = it
+                            if (it) isFrostedEnabled = false
                             // Enabling the blur clears the navbar tint, so the stored value
                             // cannot outlive the state that invalidated it.
                             if (it) {
                                 personalization = personalization.copy(vibrantNav = false)
                                 persistPersonalization(personalization)
                             }
-                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { prefs.edit().putBoolean("expressive_blur_ui", it).commit() }
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { val ed = prefs.edit().putBoolean("expressive_blur_ui", it); if (it) ed.putBoolean("frosted_glass_ui", false); ed.commit() }
+                        },
+                        isFrostedEnabled = isFrostedEnabled,
+                        onFrostedEnabledChange = {
+                            isFrostedEnabled = it
+                            if (it) isBlurEnabled = false
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { val ed = prefs.edit().putBoolean("frosted_glass_ui", it); if (it) ed.putBoolean("expressive_blur_ui", false); ed.commit() }
                         },
                         useScrollAnimation = useScrollAnimation,
                         onUseScrollAnimationChange = {
@@ -552,13 +562,20 @@ fun ColorPaletteScreen(navController: NavController) {
                             },
                             onBlurEnabledChange = {
                                 isBlurEnabled = it
+                                if (it) isFrostedEnabled = false
                                 // Enabling the blur clears the navbar tint, so the stored value
                                 // cannot outlive the state that invalidated it.
                                 if (it) {
                                     personalization = personalization.copy(vibrantNav = false)
                                     persistPersonalization(personalization)
                                 }
-                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { prefs.edit().putBoolean("expressive_blur_ui", it).commit() }
+                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { val ed = prefs.edit().putBoolean("expressive_blur_ui", it); if (it) ed.putBoolean("frosted_glass_ui", false); ed.commit() }
+                            },
+                            isFrostedEnabled = isFrostedEnabled,
+                            onFrostedEnabledChange = {
+                                isFrostedEnabled = it
+                                if (it) isBlurEnabled = false
+                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) { val ed = prefs.edit().putBoolean("frosted_glass_ui", it); if (it) ed.putBoolean("expressive_blur_ui", false); ed.commit() }
                             },
                             useScrollAnimation = useScrollAnimation,
                             onUseScrollAnimationChange = {
@@ -626,6 +643,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsItems(
     useScrollAnimation: Boolean,
     onUseScrollAnimationChange: (Boolean) -> Unit,
     isBlurEnabled: Boolean,
+    isFrostedEnabled: Boolean,
     isLandscape: Boolean,
     prefs: android.content.SharedPreferences,
     jumpPulse: String?,
@@ -636,6 +654,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsItems(
     onBannerGradientAlphaChange: (Float) -> Unit,
     onBannerUpdated: (String?) -> Unit,
     onBlurEnabledChange: (Boolean) -> Unit,
+    onFrostedEnabledChange: (Boolean) -> Unit,
     imagePicker: androidx.activity.result.ActivityResultLauncher<PickVisualMediaRequest>,
     personalization: Personalization,
     onPersonalizationChange: (Personalization) -> Unit,
@@ -1160,6 +1179,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsItems(
                                                         checked = isBlurEnabled,
                                                         onCheckedChange = onBlurEnabledChange
                                                     )
+                        }
+                    }
+                    add {
+                        JumpRow(activeId = jumpPulse, entryId = "pers.frosted") {
+                            ExpressiveSwitchItem(
+                                icon = Icons.Filled.BlurOn,
+                                title = stringResource(R.string.str_frosted_glass),
+                                summary = stringResource(R.string.str_frosted_glass_summary),
+                                checked = isFrostedEnabled,
+                                onCheckedChange = onFrostedEnabledChange
+                            )
                         }
                     }
                     add {

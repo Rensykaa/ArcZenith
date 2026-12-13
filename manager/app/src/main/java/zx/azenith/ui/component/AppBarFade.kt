@@ -34,6 +34,9 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** Mirrors the `expressive_blur_ui` pref; provided once at the app root. */
 val LocalAppBlurEnabled = compositionLocalOf { false }
 
+/** Mirrors the `frosted_glass_ui` pref; provided once at the app root. */
+val LocalAppFrostedEnabled = compositionLocalOf { false }
+
 /**
  * Scaffold background for a screen with an app-bar fade.
  *

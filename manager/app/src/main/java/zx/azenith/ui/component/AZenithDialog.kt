@@ -16,6 +16,8 @@
 
 package zx.azenith.ui.component
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
@@ -104,6 +106,7 @@ fun AZenithDialog(
     val context = LocalContext.current
     val settingsPrefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
+    val isFrostedEnabled = settingsPrefs.getBoolean("frosted_glass_ui", false) && !isBlurEnabled
     val dialogsAnimated = animate
     val hazeState = LocalAppHazeState.current
     val sharedScope = LocalSharedTransitionScope.current
@@ -130,6 +133,9 @@ fun AZenithDialog(
     }
 
     val containerColor = spec.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val frostedBase = androidx.compose.ui.graphics.lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.05f)
+    val frostedBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val frostedHighlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
 
     var wasVisible by remember { mutableStateOf(false) }
     val dialogFocusManager = LocalFocusManager.current
@@ -301,7 +307,13 @@ fun AZenithDialog(
                             } else Modifier
                         )
                         .background(
-                            if (isBlurEnabled) Color.Transparent else containerColor
+                            if (isBlurEnabled) Color.Transparent else if (isFrostedEnabled) frostedBase else containerColor
+                        )
+                        .then(
+                            if (isFrostedEnabled) Modifier
+                                .border(1.dp, frostedBorder, cardShape)
+                                .background(Brush.verticalGradient(0f to frostedHighlight, 0.4f to Color.Transparent), cardShape)
+                            else Modifier
                         )
                         // Block pointer input while the dialog is animating out so rapid taps
                         // on the same spot cannot trigger options inside the closing card.

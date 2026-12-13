@@ -360,6 +360,8 @@
     <string name="str_enable_banner">Aktifkan gambar banner</string>
     <string name="str_expressive_blur">Efek kaca buram</string>
     <string name="str_expressive_blur_summary">Aktifkan efek buram kaca pada antarmuka</string>
+    <string name="str_frosted_glass">Frosted Glass</string>
+    <string name="str_frosted_glass_summary">Permukaan kaca statis tanpa blur, lebih hemat RAM</string>
     <string name="str_fas_is_a_user_space_implementa">Implementasi ruang pengguna FAS (Frame-Aware Scheduling), memiliki kompatibilitas dan fleksibilitas yang lebih baik dibandingkan MI FEAS tingkat kernel; ia memantau rendering bingkai untuk menjadwalkan performa secara dinamis, mengurangi overhead sistem sambil mempertahankan efisiensi rendering</string>
     <string name="str_fpsgo_desc">Pengaturan terkait FPSGO MediaTek</string>
     <string name="str_fpsgo_frame_per_second_go_is_a">FPSGO adalah modul kernel MediaTek yang secara dinamis menyesuaikan frekuensi CPU/GPU berdasarkan frame rate real-time; ketika frame rate stabil, frekuensi diturunkan untuk menghemat daya, ketika frame rate rendah, frekuensi dinaikkan dengan cepat untuk memastikan kelancaran</string>

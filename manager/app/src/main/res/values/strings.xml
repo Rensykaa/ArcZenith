@@ -656,6 +656,8 @@
     <string name="str_enable_banner">Enable Banner Image</string>
     <string name="str_expressive_blur">Expressive Blur</string>
     <string name="str_expressive_blur_summary">Enable interface blur effect</string>
+    <string name="str_frosted_glass">Frosted Glass</string>
+    <string name="str_frosted_glass_summary">Static frosted surfaces without blur, lighter on RAM</string>
     <string name="str_fas_is_a_user_space_implementa">FAS (Frame-Aware Scheduling) is a userspace implementation, offering greater versatility and adaptability compared to kernel-level MI FEAS. It monitors frame rendering and dynamically schedules performance to ensure rendering efficiency while minimizing system overhead.</string>
     <string name="str_fpsgo_desc">MediaTek FPSGO related settings</string>
     <string name="str_fpsgo_frame_per_second_go_is_a">FPSGO (Frames Per Second Go) is a MediaTek kernel module that dynamically adjusts CPU/GPU frequency based on real-time frame rate. It actively lowers frequency to save power when frame rate is stable, and quickly boosts frequency to ensure smoothness when frame rate is strained.</string>

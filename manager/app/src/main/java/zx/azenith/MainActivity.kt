@@ -568,6 +568,7 @@ fun MainScreen(fromTileType: String? = null) {
     }
     
     var isBlurEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("expressive_blur_ui", false)) }
+    var isFrostedEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("frosted_glass_ui", false)) }
     val hazeState = remember { HazeState() }
     var rootStatus by remember { mutableStateOf(false) }
     var moduleInstalled by remember { mutableStateOf(false) }
@@ -585,6 +586,8 @@ fun MainScreen(fromTileType: String? = null) {
     val refreshPrefs = {
         val newBlur = settingsPrefs.getBoolean("expressive_blur_ui", false)
         if (isBlurEnabled != newBlur) isBlurEnabled = newBlur
+        val newFrost = settingsPrefs.getBoolean("frosted_glass_ui", false)
+        if (isFrostedEnabled != newFrost) isFrostedEnabled = newFrost
         val newScroll = settingsPrefs.getBoolean("use_scroll_animation", true)
         if (useScrollAnimation != newScroll) useScrollAnimation = newScroll
     }
@@ -597,6 +600,10 @@ fun MainScreen(fromTileType: String? = null) {
                 "expressive_blur_ui" -> {
                     val newBlur = prefs.getBoolean("expressive_blur_ui", false)
                     if (isBlurEnabled != newBlur) isBlurEnabled = newBlur
+                }
+                "frosted_glass_ui" -> {
+                    val newFrost = prefs.getBoolean("frosted_glass_ui", false)
+                    if (isFrostedEnabled != newFrost) isFrostedEnabled = newFrost
                 }
                 "use_scroll_animation" -> {
                     val newScroll = prefs.getBoolean("use_scroll_animation", true)
@@ -704,6 +711,7 @@ fun MainScreen(fromTileType: String? = null) {
     CompositionLocalProvider(
         LocalAppHazeState provides hazeState,
         zx.azenith.ui.component.LocalAppBlurEnabled provides isBlurEnabled,
+        zx.azenith.ui.component.LocalAppFrostedEnabled provides isFrostedEnabled,
         zx.azenith.ui.component.LocalActiveDialogCount provides activeDialogCount
     ) {
         RootDialogsProvider {
