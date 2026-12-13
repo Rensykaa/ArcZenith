@@ -308,7 +308,7 @@ fun AZenithDialog(
                                 Modifier.hazeBlur(
                                     input = HazeInput.Sources(hazeState),
                                     style = HazeBlurStyle.Material3(
-                                        containerColor = frostedBase.copy(alpha = 0.6f)
+                                        containerColor = frostedBase.copy(alpha = 0.35f)
                                     ) { blurRadius(20.dp) }
                                 )
                             } else Modifier

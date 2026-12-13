@@ -1544,7 +1544,7 @@ fun BottomNavBar(
                                                 MaterialTheme.colorScheme.surfaceContainer,
                                                 MaterialTheme.colorScheme.onSurface,
                                                 0.05f
-                                            ).copy(alpha = 0.6f)
+                                            ).copy(alpha = 0.45f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
                                         }
