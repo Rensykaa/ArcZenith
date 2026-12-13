@@ -133,7 +133,7 @@ fun AZenithDialog(
     }
 
     val containerColor = spec.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
-    val frostedBase = androidx.compose.ui.graphics.lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.05f)
+    val frostedBase = androidx.compose.ui.graphics.lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.12f)
     val frostedBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val frostedHighlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
 
@@ -308,7 +308,7 @@ fun AZenithDialog(
                                 Modifier.hazeBlur(
                                     input = HazeInput.Sources(hazeState),
                                     style = HazeBlurStyle.Material3(
-                                        containerColor = frostedBase.copy(alpha = 0.35f)
+                                        containerColor = frostedBase.copy(alpha = 0.5f)
                                     ) { blurRadius(20.dp) }
                                 )
                             } else Modifier

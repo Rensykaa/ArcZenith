@@ -468,7 +468,7 @@ private fun Modifier.sheetSurface(
             this.hazeBlur(
                 input = HazeInput.Backdrop(hazeState),
                 style = HazeBlurStyle.Material3(
-                    containerColor = androidx.compose.ui.graphics.lerp(base, scheme.onSurface, 0.05f).copy(alpha = 0.35f)
+                    containerColor = androidx.compose.ui.graphics.lerp(base, scheme.onSurface, 0.12f).copy(alpha = 0.5f)
                 ) { blurRadius(20.dp) }
             )
         } else this

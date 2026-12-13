@@ -1543,8 +1543,8 @@ fun BottomNavBar(
                                             androidx.compose.ui.graphics.lerp(
                                                 MaterialTheme.colorScheme.surfaceContainer,
                                                 MaterialTheme.colorScheme.onSurface,
-                                                0.05f
-                                            ).copy(alpha = 0.45f)
+                                                0.12f
+                                            ).copy(alpha = 0.55f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
                                         }
