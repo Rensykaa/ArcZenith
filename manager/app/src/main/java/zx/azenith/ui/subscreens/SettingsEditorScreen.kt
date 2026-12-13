@@ -164,6 +164,7 @@ fun SettingsEditorScreen(navController: NavController) {
                 bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
             ExpressiveLazyList(
+                modifier = Modifier.hazePageSource(),
                 contentPadding = listPadding,
                 key = { it.key },
                 items = entries,

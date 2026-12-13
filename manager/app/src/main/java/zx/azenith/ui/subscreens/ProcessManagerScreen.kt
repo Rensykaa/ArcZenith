@@ -178,6 +178,7 @@ fun ProcessManagerScreen(navController: NavController) {
                 bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
             ExpressiveLazyList(
+                modifier = Modifier.hazePageSource(),
                 contentPadding = listPadding,
                 key = { it.pid },
                 items = shown,
