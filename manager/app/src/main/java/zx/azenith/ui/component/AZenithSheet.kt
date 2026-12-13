@@ -16,6 +16,8 @@
 
 package zx.azenith.ui.component
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import zx.azenith.ui.theme.azShape
 import zx.azenith.ui.theme.azShapeCorners
 import zx.azenith.ui.theme.currentPersonalization
@@ -220,6 +222,7 @@ private fun AZenithSheet(
         context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     }
     val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
+    val isFrostedEnabled = settingsPrefs.getBoolean("frosted_glass_ui", false) && !isBlurEnabled
     val hazeState = LocalAppHazeState.current
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -288,7 +291,7 @@ private fun AZenithSheet(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .sheetSurface(isBlurEnabled, hazeState, sheetSurface)
+                .sheetSurface(isBlurEnabled, hazeState, sheetSurface, isFrostedEnabled, shape)
                 .gamepadKeyWatch()
                 .tapHaptic()
                 .navigationBarsPadding()
@@ -447,6 +450,8 @@ private fun Modifier.sheetSurface(
     isBlurEnabled: Boolean,
     hazeState: HazeState?,
     surface: SheetSurface,
+    isFrostedEnabled: Boolean = false,
+    frostShape: Shape = androidx.compose.ui.graphics.RectangleShape,
 ): Modifier {
     val base = surface.base
 
@@ -457,6 +462,17 @@ private fun Modifier.sheetSurface(
                 containerColor = base.copy(alpha = 0.35f).accentTint(ACCENT_TINT_BLUR)
             ) { blurRadius(24.dp) }
         )
+    } else if (isFrostedEnabled) {
+        val scheme = MaterialTheme.colorScheme
+        this
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), frostShape)
+            .background(
+                Brush.verticalGradient(
+                    0f to scheme.onSurface.copy(alpha = 0.07f),
+                    0.3f to Color.Transparent
+                ),
+                frostShape
+            )
     } else {
         this
     }
