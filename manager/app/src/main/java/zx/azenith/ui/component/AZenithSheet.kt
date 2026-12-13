@@ -464,7 +464,15 @@ private fun Modifier.sheetSurface(
         )
     } else if (isFrostedEnabled) {
         val scheme = MaterialTheme.colorScheme
-        this
+        val glass = if (hazeState != null) {
+            this.hazeBlur(
+                input = HazeInput.Backdrop(hazeState),
+                style = HazeBlurStyle.Material3(
+                    containerColor = androidx.compose.ui.graphics.lerp(base, scheme.onSurface, 0.05f).copy(alpha = 0.6f)
+                ) { blurRadius(20.dp) }
+            )
+        } else this
+        glass
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), frostShape)
             .background(
                 Brush.verticalGradient(

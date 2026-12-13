@@ -1446,7 +1446,8 @@ fun BottomNavBar(
     // Whether a real blur is drawn. A transparent surface is only correct when
     // there is a haze source to sample behind it; without one the bar would be
     // an invisible hole, which is why the mock has to opt in differently.
-    val blurring = isBlurEnabled && hazeState != null
+    val frostedNav = zx.azenith.ui.component.LocalAppFrostedEnabled.current && !isBlurEnabled
+    val blurring = (isBlurEnabled || frostedNav) && hazeState != null
 
     // Read from the configuration rather than a constant: the bar has to keep
     // its margin on a narrow screen too, where a hard-coded cap would overflow.
@@ -1538,9 +1539,17 @@ fun BottomNavBar(
                                         MaterialTheme.colorScheme.primaryContainer
                                             .darken(NAV_BAR_DARKEN).copy(alpha = 0.4f)
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
+                                        if (frostedNav) {
+                                            androidx.compose.ui.graphics.lerp(
+                                                MaterialTheme.colorScheme.surfaceContainer,
+                                                MaterialTheme.colorScheme.onSurface,
+                                                0.05f
+                                            ).copy(alpha = 0.6f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
+                                        }
                                     }
-                                ) { blurRadius(24.dp) }
+                                ) { blurRadius(if (frostedNav) 20.dp else 24.dp) }
                             ) else Modifier),
             shape = barRadius,
             // Tinted off the accent rather than the surface: an OEM theme can
@@ -1556,7 +1565,7 @@ fun BottomNavBar(
             },
             // A pinned bar sits flush with the window rather than floating over the
             // page, so it needs no drop shadow; the others keep theirs to lift off.
-            shadowElevation = if (isBlurEnabled || pinned) 0.dp else 8.dp
+            shadowElevation = if (isBlurEnabled || frostedNav || pinned) 0.dp else 8.dp
         ) {
             // One list of items, built once; the bar lays them out in a row under
             // the finger. Landscape is [zx.azenith.ui.component.NavDock] instead,
@@ -1587,7 +1596,7 @@ fun BottomNavBar(
                         item = item,
                         selectionProgress = progress,
                         labelWidth = labelWidths[index] + 5.dp,
-                        isBlurEnabled = isBlurEnabled,
+                        isBlurEnabled = isBlurEnabled || frostedNav,
                         labelMode = navLabels,
                         pinnedProgress = pinnedProgressNow,
                         accentBar = accentBar,

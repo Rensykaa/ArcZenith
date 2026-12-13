@@ -46,7 +46,7 @@ val LocalAppFrostedEnabled = compositionLocalOf { false }
  */
 @Composable
 fun ScaffoldContainerColor(surface: Color): Color =
-    if (LocalAppBlurEnabled.current) Color.Transparent else surface
+    if (LocalAppBlurEnabled.current || LocalAppFrostedEnabled.current) Color.Transparent else surface
 
 /** Content colour to pair with [ScaffoldContainerColor]; never falls back to black. */
 @Composable
@@ -64,7 +64,7 @@ fun Modifier.hazePageSource(
     backgroundColor: Color = MaterialTheme.colorScheme.surface
 ): Modifier {
     val hazeState = LocalAppHazeState.current
-    return if (LocalAppBlurEnabled.current && hazeState != null) {
+    return if ((LocalAppBlurEnabled.current || LocalAppFrostedEnabled.current) && hazeState != null) {
         this
             .hazeSource(hazeState)
             .background(backgroundColor)
@@ -88,7 +88,7 @@ fun Modifier.hazePageSource(
 @Composable
 fun Modifier.appBarFade(surface: Color, overlap: Float): Modifier {
     val hazeState = LocalAppHazeState.current
-    if (!LocalAppBlurEnabled.current || hazeState == null || overlap <= 0f) {
+    if (!(LocalAppBlurEnabled.current || LocalAppFrostedEnabled.current) || hazeState == null || overlap <= 0f) {
         return background(
             Brush.verticalGradient(
                 0f to surface,
@@ -103,11 +103,13 @@ fun Modifier.appBarFade(surface: Color, overlap: Float): Modifier {
         )
     }
 
+    // Frosted memakai radius lebih kecil dari Expressive (32dp).
+    val frostedBlurDp = if (LocalAppFrostedEnabled.current && !LocalAppBlurEnabled.current) 20.dp else 32.dp
     val style = HazeBlurStyle {
         backgroundColor(surface)
         // progressive() only rescales an existing blur -- without a radius the
         // ramp has nothing to fade.
-        blurRadius(32.dp)
+        blurRadius(frostedBlurDp)
         // Intensities are blur strength per end: 1f fully blurred, 0f untouched.
         // startY/endY are PIXELS inside this node, not dp -- Infinity is the
         // library's own default for "span the whole node".

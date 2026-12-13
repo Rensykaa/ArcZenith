@@ -304,10 +304,17 @@ fun AZenithDialog(
                                         .accentTint(ACCENT_TINT_BLUR)
                                 ) { blurRadius(24.dp) }
                             )
+                            } else if (isFrostedEnabled && hazeState != null) {
+                                Modifier.hazeBlur(
+                                    input = HazeInput.Sources(hazeState),
+                                    style = HazeBlurStyle.Material3(
+                                        containerColor = frostedBase.copy(alpha = 0.6f)
+                                    ) { blurRadius(20.dp) }
+                                )
                             } else Modifier
                         )
                         .background(
-                            if (isBlurEnabled) Color.Transparent else if (isFrostedEnabled) frostedBase else containerColor
+                            if (isBlurEnabled || (isFrostedEnabled && hazeState != null)) Color.Transparent else if (isFrostedEnabled) frostedBase else containerColor
                         )
                         .then(
                             if (isFrostedEnabled) Modifier
