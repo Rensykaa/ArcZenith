@@ -468,17 +468,14 @@ private fun Modifier.sheetSurface(
             this.hazeBlur(
                 input = HazeInput.Backdrop(hazeState),
                 style = HazeBlurStyle.Material3(
-                    containerColor = androidx.compose.ui.graphics.lerp(base, scheme.onSurface, 0.12f).copy(alpha = 0.5f)
-                ) { blurRadius(20.dp) }
+                    containerColor = androidx.compose.ui.graphics.lerp(base, scheme.onSurface, 0.12f).copy(alpha = 0.65f)
+                ) { blurRadius(16.dp) }
             )
         } else this
         glass
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), frostShape)
+            .border(1.dp, Brush.linearGradient(0f to scheme.onSurface.copy(alpha = 0.4f), 1f to scheme.outlineVariant.copy(alpha = 0.18f)), frostShape)
             .background(
-                Brush.verticalGradient(
-                    0f to scheme.onSurface.copy(alpha = 0.07f),
-                    0.3f to Color.Transparent
-                ),
+                Brush.linearGradient(0f to scheme.onSurface.copy(alpha = 0.14f), 0.45f to Color.Transparent),
                 frostShape
             )
     } else {

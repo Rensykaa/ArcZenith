@@ -135,7 +135,8 @@ fun AZenithDialog(
     val containerColor = spec.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val frostedBase = androidx.compose.ui.graphics.lerp(containerColor, MaterialTheme.colorScheme.onSurface, 0.12f)
     val frostedBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-    val frostedHighlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    val frostedHighlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    val frostedEdge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
 
     var wasVisible by remember { mutableStateOf(false) }
     val dialogFocusManager = LocalFocusManager.current
@@ -308,8 +309,8 @@ fun AZenithDialog(
                                 Modifier.hazeBlur(
                                     input = HazeInput.Sources(hazeState),
                                     style = HazeBlurStyle.Material3(
-                                        containerColor = frostedBase.copy(alpha = 0.5f)
-                                    ) { blurRadius(20.dp) }
+                                        containerColor = frostedBase.copy(alpha = 0.65f)
+                                    ) { blurRadius(16.dp) }
                                 )
                             } else Modifier
                         )
@@ -318,8 +319,8 @@ fun AZenithDialog(
                         )
                         .then(
                             if (isFrostedEnabled) Modifier
-                                .border(1.dp, frostedBorder, cardShape)
-                                .background(Brush.verticalGradient(0f to frostedHighlight, 0.4f to Color.Transparent), cardShape)
+                                .border(1.dp, Brush.linearGradient(0f to frostedEdge, 1f to frostedBorder.copy(alpha = 0.25f)), cardShape)
+                                .background(Brush.linearGradient(0f to frostedHighlight, 0.45f to Color.Transparent), cardShape)
                             else Modifier
                         )
                         // Block pointer input while the dialog is animating out so rapid taps

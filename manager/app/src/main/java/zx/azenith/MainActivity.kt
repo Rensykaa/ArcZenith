@@ -1544,14 +1544,21 @@ fun BottomNavBar(
                                                 MaterialTheme.colorScheme.surfaceContainer,
                                                 MaterialTheme.colorScheme.onSurface,
                                                 0.12f
-                                            ).copy(alpha = 0.55f)
+                                            ).copy(alpha = 0.65f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
                                         }
                                     }
-                                ) { blurRadius(if (frostedNav) 20.dp else 24.dp) }
+                                ) { blurRadius(if (frostedNav) 16.dp else 24.dp) }
                             ) else Modifier),
             shape = barRadius,
+            border = if (frostedNav) androidx.compose.foundation.BorderStroke(
+                1.dp,
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    0f to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    1f to MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f)
+                )
+            ) else null,
             // Tinted off the accent rather than the surface: an OEM theme can
             // resolve surfaceContainer to plain grey or black, which leaves the
             // bar reading as a hole in the page. primaryContainer is already the
