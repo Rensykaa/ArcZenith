@@ -722,6 +722,8 @@ fun InfoTile(
     iconOverride: ImageVector? = null,
     horizontalNav: HorizontalNav = HorizontalNav.BLOCK_BOTH,
     expandIconBox: Boolean = false,
+    badgeStyle: Boolean = false,
+    badgePhase: Int = 0,
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -770,10 +772,21 @@ fun InfoTile(
                 horizontalNav = horizontalNav
             )
             .clickable { onClick() },
-        color = cardBgColor,
+        color = if (badgeStyle) iconBoxBgColor else cardBgColor,
         shape = cardShape
     ) {
-        Column(
+        if (badgeStyle) {
+            BadgeTileBody(
+                icon = iconOverride ?: icon,
+                label = label,
+                value = value,
+                contentColor = iconColor,
+                isLoading = isLoading,
+                showArrow = showArrow,
+                badgePhase = badgePhase,
+                expandIconBox = expandIconBox
+            )
+        } else Column(
             modifier = Modifier
                 .then(if (expandIconBox) Modifier.fillMaxHeight() else Modifier)
                 .padding(14.dp)
@@ -862,6 +875,69 @@ fun InfoTile(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+    }
+}
+
+@Composable
+private fun BadgeTileBody(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    contentColor: Color,
+    isLoading: Boolean,
+    showArrow: Boolean,
+    badgePhase: Int,
+    expandIconBox: Boolean
+) {
+    Column(
+        modifier = Modifier
+            .then(if (expandIconBox) Modifier.fillMaxHeight() else Modifier)
+            .padding(16.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                MorphBadge(
+                    modifier = Modifier.fillMaxSize(),
+                    color = contentColor.copy(alpha = 0.18f),
+                    phase = badgePhase
+                )
+                if (isLoading) {
+                    ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            }
+            if (showArrow) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(22.dp),
+                    tint = contentColor.copy(alpha = 0.7f)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f).heightIn(min = 14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor.copy(alpha = 0.8f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        BlurCrossfadeText(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
