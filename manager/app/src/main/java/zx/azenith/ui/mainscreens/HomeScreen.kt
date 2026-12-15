@@ -282,7 +282,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                                         .fillMaxHeight()
                                         .then(profileTileModifier),
                                     icon = Icons.Rounded.Token,
-                                badgeStyle = true,
                                     label = stringResource(R.string.current_profile),
                                     value = stringResource(uiState.currentProfileRes),
                                     highlight = (uiState.currentProfileRes != R.string.status_initializing),
@@ -295,8 +294,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                                 InfoTile(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                     icon = Icons.Rounded.Security,
-                                badgeStyle = true,
-                                badgePhase = 3,
                                     iconOverride = rootIcon(uiState.rootStatusState),
                                     label = stringResource(R.string.root_access),
                                     value = stringResource(rootValueRes(uiState.rootStatusState)),
@@ -407,7 +404,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                                     .fillMaxHeight()
                                     .then(profileTileModifier),
                                 icon = Icons.Rounded.Token,
-                                badgeStyle = true,
                                 label = stringResource(R.string.current_profile),
                                 value = stringResource(uiState.currentProfileRes),
                                 highlight = (uiState.currentProfileRes != R.string.status_initializing),
@@ -419,8 +415,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                             InfoTile(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 icon = Icons.Rounded.Security,
-                                badgeStyle = true,
-                                badgePhase = 3,
                                 iconOverride = rootIcon(uiState.rootStatusState),
                                 label = stringResource(R.string.root_access),
                                 value = stringResource(rootValueRes(uiState.rootStatusState)),
