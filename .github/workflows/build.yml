@@ -358,6 +358,7 @@ jobs:
         if: needs.check-flag.outputs.compile_apk == 'true'
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          CHAT_ID_DM: ${{ secrets.CHAT_ID_DM }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
@@ -436,6 +437,7 @@ jobs:
       - name: Upload To Telegram
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          CHAT_ID_DM: ${{ secrets.CHAT_ID_DM }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
