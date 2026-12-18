@@ -67,11 +67,11 @@ install_manager() {
 	while kill -0 "$pid" 2>/dev/null; do
 		clear
 		case $((i % 4)) in
-		0) echo "[-] Installing AZenith Manager..." ;;
-		1) echo "[/] Installing AZenith Manager..." ;;
-		2) echo "[|] Installing AZenith Manager..." ;;
-		3) echo "[\] Installing AZenith Manager..." ;;
-		*) echo "[-] Installing AZenith Manager..." ;;
+		0) echo "[-] Installing ArcZenith Manager..." ;;
+		1) echo "[/] Installing ArcZenith Manager..." ;;
+		2) echo "[|] Installing ArcZenith Manager..." ;;
+		3) echo "[\] Installing ArcZenith Manager..." ;;
+		*) echo "[-] Installing ArcZenith Manager..." ;;
 		esac
 		sleep 0.1
 		i=$((i + 1))
@@ -93,7 +93,7 @@ install_manager() {
 	rm -f "$tmp_log"
 
 	if echo "$result" | grep -iq "Success"; then
-		printf "[✓] AZenith Manager installed successfully\n"
+		printf "[✓] ArcZenith Manager installed successfully\n"
 
 		pm enable --user 0 zx.azenith/.Launcher >/dev/null 2>&1
 
@@ -101,7 +101,7 @@ install_manager() {
 		sleep 1
 		return 0
 	else
-		echo "[!] Failed to install AZenith Manager"
+		echo "[!] Failed to install ArcZenith Manager"
 		if echo "$result" | grep -iq "Timeout"; then
 			echo "  Error: Installation failed due to Timeout"
             echo "  Possible reason: Your Rom blocking background install."
@@ -141,7 +141,7 @@ if ! _app_installed; then
 	fi
 else
 	if _service_exists; then
-		echo "[*] Launching AZenith Manager..."
+		echo "[*] Launching ArcZenith Manager..."
 		exec "$BIN_SVC" --appactivity >/dev/null 2>&1
 	else
 		echo "[!] Service binary not found at $BIN_SVC" >&2

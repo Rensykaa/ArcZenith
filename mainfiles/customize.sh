@@ -135,7 +135,7 @@ abort_api() {
   echo ""
   echo "! Installation Aborted"
   echo "! Unsupported Android Version Detected"
-  echo "! AZenith requires Android 10 (API 29) or newer."
+  echo "! ArcZenith requires Android 10 (API 29) or newer."
   abort "! Your device is currently running API $API_LEVEL."
 }
 
@@ -143,7 +143,7 @@ abort_corrupted() {
   clear
   echo ""
   echo "! Installation Aborted"
-  echo "! The AZenith package appears to be corrupted or incomplete."
+  echo "! The ArcZenith package appears to be corrupted or incomplete."
   echo "! Required installation files were not found."
   echo ""
   abort "! Please re-download the module and try again."
@@ -153,15 +153,15 @@ abort_arch() {
   clear
   echo "! Installation Aborted"
   echo "! Unsupported CPU Architecture Detected"
-  echo "! Your device architecture is not compatible with this build of AZenith."
+  echo "! Your device architecture is not compatible with this build of ArcZenith."
   echo "! Supported architectures:"
   echo "  • arm64-v8a"
   abort "  • armeabi-v7a"
 }
 
 installation_complete() {
-  echo "- AZenith has been successfully installed"
-  echo "- Thank you for choosing AZenith!"
+  echo "- ArcZenith has been successfully installed"
+  echo "- Thank you for choosing ArcZenith!"
   echo "- Please reboot your device."
   echo "- Open Manager from Action"
   echo "- Don't forget to grant root access."
@@ -169,9 +169,9 @@ installation_complete() {
 
 # Displaybanner
 echo ""
-echo "              AZenith              "
+echo "             ArcZenith             "
 echo ""
-echo "- Installing AZenith..."
+echo "- Installing ArcZenith..."
 
 # API Level Check (Require API 29+; API 29-30 deprecated)
 [ "$API_LEVEL" -lt 29 ] && abort_api
@@ -265,7 +265,7 @@ if [ -f "$HM_CONFIG" ]; then
     if [ -n "$HM_BIN" ]; then
         echo "- Found Hybrid Mount CLI at: $HM_BIN"
         $HM_BIN api config-patch --patch '{"rules":{"AZenith":{"default_mode":"ignore"}}}' --apply-runtime >/dev/null 2>&1
-        echo "- Runtime policy for AZenith updated to 'ignore'."
+        echo "- Runtime policy for ArcZenith updated to 'ignore'."
     else
         echo "- Warning: CLI binary not found in standard paths. Skipping live patch."
     fi
