@@ -1802,6 +1802,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                                 isHandleVisible = true
                                 startFpsChoreographer()
                             }
+                        } else if (screenAwake && sidepanelEnabled && !isHomeLauncher && focusedPkg != packageName &&
+                            (isHandleVisible || isViewAttached) && isGameActiveInGameInfo(rootGranted)) {
+                            // HOLD_WHILE_GAME_ALIVE: fokus pindah ke floating window atau app lain, tetapi
+                            // game masih hidup di gameinfo. Panel dibiarkan, tidak dilepas.
                         } else if (screenAwake && nowMs < floatingTeardownGraceUntilMs) {
                             // Last floating window just closed: hold the panel until the game
                             // behind it is resumed, or it vanishes with the floating app.
