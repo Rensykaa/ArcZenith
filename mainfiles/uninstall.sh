@@ -22,7 +22,7 @@ q() {
 }
 
 resetprop | awk -F'[][]' '/persist\.sys\.azenith/ {print $2}' | while read -r prop; do
-    resetprop -p --delete "$prop"
+    resetprop --delete "$prop"
 done
 
 for prop in sys.azenith.state sys.azenith.service sys.azenith.litemode; do
@@ -30,7 +30,7 @@ for prop in sys.azenith.state sys.azenith.service sys.azenith.litemode; do
 done
 
 for prop in persist.sys.rynx.learning_enabled persist.sys.rynx.thermalcore-bigdata.path; do
-    resetprop -p --delete "$prop"
+    resetprop --delete "$prop"
 done
 
 rm -rf \

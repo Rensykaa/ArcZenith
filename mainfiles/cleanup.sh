@@ -20,7 +20,7 @@
 cleanup_modules() {
 
     resetprop | awk -F'[][]' '/persist\.sys\.azenith/ {print $2}' | while read -r prop; do
-        resetprop -p --delete "$prop"
+        resetprop --delete "$prop"
     done
 
     for prop in sys.azenith.state sys.azenith.service sys.azenith.litemode; do
@@ -28,7 +28,7 @@ cleanup_modules() {
     done
 
     for prop in persist.sys.rianixia.learning_enabled persist.sys.rianixia.thermalcore-bigdata.path; do
-        resetprop -p --delete "$prop"
+        resetprop --delete "$prop"
     done
 
     # Wait for PackageManager before uninstalling
