@@ -422,7 +422,7 @@ APP_INSTALLED=false
 if ! _prepare_apk; then
     echo "[!] Failed to prepare APK. Continuing without installing manager..." >&2
 else
-    if install_manager "$TMP_APK" "AZenith Manager"; then
+    if install_manager "$TMP_APK" "ArcZenith Manager"; then
         APP_INSTALLED=true
     fi
     _cleanup_apk
