@@ -171,6 +171,68 @@ pub fn main_daemon() -> c_int {
 
     /* Main Daemon Loop */
     loop {
+        // Debounce for game detection. `app_status` can report an app as focused for a moment
+        // when a launcher starts its process (long press on an icon) although it never resumes.
+        // A new game is only committed once the same package stays focused for the whole window;
+        // the false reports observed so far lasted 180-963 ms. Prelaunch is never delayed.
+        const GAME_FOCUS_DEBOUNCE_MS: u64 = 1500;
+        const GAME_FOCUS_STALE_MS: u64 = 4000;
+        static GAME_FOCUS_CAND: std::sync::Mutex<Option<(String, u64, u64)>> =
+            std::sync::Mutex::new(None);
+
+        fn game_focus_reset() {
+            if let Ok(mut g) = GAME_FOCUS_CAND.lock() {
+                *g = None;
+            }
+        }
+
+        fn game_focus_clear() {
+            let dropped = match GAME_FOCUS_CAND.lock() {
+                Ok(mut g) => g.take(),
+                Err(_) => None,
+            };
+            if let Some((pkg, _, _)) = dropped {
+                log_info!("profile", "game focus dropped before debounce pkg={}", pkg);
+            }
+        }
+
+        fn game_focus_wait_ms(now_ms: u64) -> Option<i32> {
+            let g = GAME_FOCUS_CAND.lock().ok()?;
+            let since = g.as_ref()?.1;
+            let due = since.saturating_add(GAME_FOCUS_DEBOUNCE_MS);
+            if now_ms >= due {
+                return None;
+            }
+            Some((due - now_ms).min(10_000) as i32 + 20)
+        }
+
+        fn game_focus_settled(pkg: &str, prelaunched: Option<&str>, now_ms: u64) -> bool {
+            if prelaunched == Some(pkg) {
+                game_focus_reset();
+                return true;
+            }
+            let Ok(mut g) = GAME_FOCUS_CAND.lock() else {
+                return true;
+            };
+            let continuing = matches!(
+                g.as_ref(),
+                Some((p, _, last)) if p.as_str() == pkg && now_ms.saturating_sub(*last) <= GAME_FOCUS_STALE_MS
+            );
+            if continuing {
+                let since = g.as_ref().map(|c| c.1).unwrap_or(now_ms);
+                if now_ms.saturating_sub(since) >= GAME_FOCUS_DEBOUNCE_MS {
+                    *g = None;
+                    return true;
+                }
+                if let Some(c) = g.as_mut() {
+                    c.2 = now_ms;
+                }
+                return false;
+            }
+            *g = Some((pkg.to_string(), now_ms, now_ms));
+            log_info!("profile", "game focus pending pkg={} debounce={}ms", pkg, GAME_FOCUS_DEBOUNCE_MS);
+            false
+        }
         let mut poll_timeout = -1i32;
         if need_loop {
             poll_timeout = 0;
@@ -201,6 +263,16 @@ pub fn main_daemon() -> c_int {
             ctx.power.fg_away_timer = 0;
         }
 
+        if let Some(wait_ms) = game_focus_wait_ms(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+        ) {
+            if poll_timeout < 0 || poll_timeout > wait_ms {
+                poll_timeout = wait_ms;
+            }
+        }
         // Recorder sampling: wake exactly at the next sample deadline. A
         // fixed 1000 ms poll plus loop work drifts ~10 ms/tick and every
         // ~95 ticks tick() has to write two rows from one snapshot.
@@ -307,16 +379,28 @@ pub fn main_daemon() -> c_int {
             let prelaunched_pkg = ctx.game.prelaunched_pkg.clone();
             let opts = &mut ctx.opts;
             let cache = &ctx.current_system_cache;
-            if let Some(current_focused_game) = crate::profile::get_gamestart_with_prelaunch(
+            let focus_now = crate::profile::get_gamestart_with_prelaunch(
                 opts,
                 cache,
                 prelaunched_pkg.as_deref(),
-            ) {
+            );
+            if focus_now.is_none() {
+                game_focus_clear();
+            }
+            if let Some(current_focused_game) = focus_now {
                 if ctx.game.gamestart.as_deref() == Some(&current_focused_game) {
                     if !ctx.current_system_cache.app_name_str().is_empty() {
                         ctx.game.active_app_name = Some(ctx.current_system_cache.app_name_str().to_string());
                     }
                     ctx.need_profile_checkup = false;
+                    game_focus_clear();
+                } else if !game_focus_settled(
+                    &current_focused_game,
+                    prelaunched_pkg.as_deref(),
+                    now_ms,
+                ) {
+                    // Focus not stable yet: need_profile_checkup stays set and the loop wakes
+                    // up when the debounce window ends.
                 } else {
                     let old_gs = ctx.game.gamestart.clone();
                     if let Some(gs) = old_gs.as_deref() {
