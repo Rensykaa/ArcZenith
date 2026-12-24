@@ -98,6 +98,7 @@ private val PREFS_ROW_ITEMS: Map<String, Int> = mapOf(
     "prefs.debloat" to 2,
     "prefs.debloat_gearhead" to 2,
     "prefs.gms_bg" to 2,
+    "prefs.gms_deep" to 2,
     "prefs.gpu_mali" to 2,
     "prefs.haptic_off" to 2,
     "prefs.hdr_off" to 2,
@@ -159,6 +160,7 @@ fun PreferenceTweakScreen(navController: NavController) {
     var blescanst by remember { mutableStateOf<Boolean?>(null) }
     var gearheadst by remember { mutableStateOf<Boolean?>(null) }
     var gmsbgst by remember { mutableStateOf<Boolean?>(null) }
+    var gmsdeepst by remember { mutableStateOf<Boolean?>(null) }
 
     // Load all properties asynchronously - skeleton shows immediately while loading
     LaunchedEffect(Unit) {
@@ -184,13 +186,14 @@ fun PreferenceTweakScreen(navController: NavController) {
         blescanst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.blescanoff") == "1" }
         gearheadst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.gearhead") == "1" }
         gmsbgst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.gmsbg") == "1" }
+        gmsdeepst = withContext(Dispatchers.IO) { PropertyUtils.get("persist.sys.azenithconf.gmsdeep") == "1" }
 
         // Capture baselines after all values are loaded
         if (socType != null && schedTunes != null && sflstate != null && jitstate != null && 
             malischedstate != null && waltTunes != null && DTraces != null && dlogcat != null && distherm != null &&
             ramdstate != null && sysperfstate != null && telemetryst != null && taskprofilest != null &&
             debloatstate != null && hdrst != null && hapticst != null && screensaverst != null &&
-            blescanst != null && gearheadst != null && gmsbgst != null) {
+            blescanst != null && gearheadst != null && gmsbgst != null && gmsdeepst != null) {
             RebootManager.captureBaselineOnce("pref_schedtunes", schedTunes!!)
             RebootManager.captureBaselineOnce("pref_SFL", sflstate!!)
             RebootManager.captureBaselineOnce("pref_justintime", jitstate!!)
@@ -282,7 +285,7 @@ fun PreferenceTweakScreen(navController: NavController) {
                                 malischedstate != null && waltTunes != null && DTraces != null && dlogcat != null && distherm != null &&
                                 ramdstate != null && sysperfstate != null && telemetryst != null && taskprofilest != null &&
                                 debloatstate != null && hdrst != null && hapticst != null && screensaverst != null &&
-                                blescanst != null && gearheadst != null && gmsbgst != null) {
+                                blescanst != null && gearheadst != null && gmsbgst != null && gmsdeepst != null) {
 
                                 val isMediaTek   = socType == "mediatek"
                                 val isSnapdragon = socType == "qualcomm"
@@ -603,6 +606,22 @@ fun PreferenceTweakScreen(navController: NavController) {
                                         onCheckedChange = { isChecked ->
                                             gmsbgst = isChecked
                                             PropertyUtils.set("persist.sys.azenithconf.gmsbg", if (isChecked) "1" else "0")
+                                        }
+                                    )
+                                }
+                            }
+
+                            add {
+                                JumpRow(activeId = jumpPulse, entryId = "prefs.gms_deep") {
+                                    ExpressiveSwitchItem(
+                                        icon = Icons.Rounded.CloudOff,
+                                        title = stringResource(R.string.prefs_gms_deep_title),
+                                        summary = stringResource(R.string.prefs_gms_deep_desc),
+                                        checked = gmsdeepst!!,
+                                        enabled = true,
+                                        onCheckedChange = { isChecked ->
+                                            gmsdeepst = isChecked
+                                            PropertyUtils.set("persist.sys.azenithconf.gmsdeep", if (isChecked) "1" else "0")
                                         }
                                     )
                                 }

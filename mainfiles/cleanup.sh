@@ -17,6 +17,12 @@
 # limitations under the License.
 #
 
+gms_undo() {
+    [ -f /data/adb/gmsbg/gms_bg.sh ] || return 0
+    until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
+    sh /data/adb/gmsbg/gms_bg.sh stop >/dev/null 2>&1 && rm -rf /data/adb/gmsbg
+}
+
 cleanup_modules() {
 
     resetprop | awk -F'[][]' '/persist\.sys\.azenith/ {print $2}' | while read -r prop; do
@@ -50,10 +56,8 @@ cleanup_modules() {
         done
         sh "/data/adb/modules/AZenith/ramd/mapping.sh" restore_optin >/dev/null 2>&1
     fi
-    # Google Play services background limit (gmsbg): stop its watcher, put the appops mode back
-    if [ -f "/data/adb/modules/AZenith/ramd/gms_bg.sh" ]; then
-        sh "/data/adb/modules/AZenith/ramd/gms_bg.sh" stop >/dev/null 2>&1
-    fi
+    # Google Play services tweaks: undo everything
+    gms_undo
     rm -f /data/adb/.config/AZenith/fork_toggles
     rm -rf "/data/local/tmp/vixun"
 
@@ -69,6 +73,7 @@ cleanup_modules() {
 }
 
 if [ -f /data/adb/modules/AZenith/disable ]; then
+    gms_undo
     cat /data/adb/modules/AZenith/module.prop.orig > /data/adb/modules/AZenith/module.prop
     rm /data/adb/service.d/.azenith_cleanup.sh
 elif [ ! -d /data/adb/modules/AZenith ]; then

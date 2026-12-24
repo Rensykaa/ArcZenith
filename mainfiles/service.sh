@@ -30,7 +30,7 @@ done
 # fork_toggles survives that. File wins when it has a value; props only seed keys the file lacks.
 FT=/data/adb/.config/AZenith/fork_toggles
 mkdir -p "${FT%/*}" 2>/dev/null
-for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead gmsbg; do
+for _k in ramd sysperf telemetry taskprofile debloat hdroff hapticoff screensaveroff blescanoff gearhead gmsbg gmsdeep; do
     _f=$(sed -n "s/^$_k=//p" "$FT" 2>/dev/null | tail -n 1)
     _p=$(getprop "persist.sys.azenithconf.$_k")
     case "$_f" in
@@ -51,11 +51,9 @@ if [ -f "$MODDIR/reboot" ]; then
 fi
 
 # Create Cleanup Files
-if [ ! -f /data/adb/service.d/.azenith_cleanup.sh ]; then
-  mkdir -p /data/adb/service.d
-  cat "$MODDIR/cleanup.sh" > /data/adb/service.d/.azenith_cleanup.sh
-  chmod +x /data/adb/service.d/.azenith_cleanup.sh
-fi
+mkdir -p /data/adb/service.d
+cat "$MODDIR/cleanup.sh" > /data/adb/service.d/.azenith_cleanup.sh
+chmod +x /data/adb/service.d/.azenith_cleanup.sh
 
 # Refresh AZenith daemon state
 STATE=$(getprop sys.azenith.state)

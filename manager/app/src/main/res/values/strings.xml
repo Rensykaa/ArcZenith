@@ -442,8 +442,10 @@
     <string name="prefs_ble_scan_off_desc">Turn off always-on Bluetooth LE scanning at boot. May break Find My Device</string>
     <string name="prefs_debloat_gearhead_title">Disable Android Auto</string>
     <string name="prefs_debloat_gearhead_desc">Disable the Android Auto (Gearhead) app. Re-enabled when toggled off</string>
-    <string name="prefs_gms_bg_title">Limit Google Services in Performance</string>
-    <string name="prefs_gms_bg_desc">While the Performance profile is active, stop Google Play services from running in the background; restored when you leave Performance. May delay Google notifications</string>
+    <string name="prefs_gms_bg_title">Limit Google Services</string>
+    <string name="prefs_gms_bg_desc">Restrict Google Play services and Play Store in the background. Notifications may be delayed and app updates may pause</string>
+    <string name="prefs_gms_deep_title">Aggressive Google Services Limit</string>
+    <string name="prefs_gms_deep_desc">Also block location, Bluetooth, microphone and wakelocks for Google Play services, turn off assistant features and analytics, and force deeper Doze. Google sign-in, location, watches and earbuds may break</string>
     <string name="prefs_haptic_off_title">Disable Haptic Feedback</string>
     <string name="prefs_haptic_off_desc">Turn system haptic feedback off at boot; original value restored when toggled off</string>
     <string name="prefs_hdr_off_title">Disable HDR</string>

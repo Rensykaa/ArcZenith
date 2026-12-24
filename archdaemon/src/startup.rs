@@ -237,7 +237,7 @@ pub fn migrate_props_to_json_once() {
 
     // Delete all persist.sys.azenith* properties once config.json is in place
     // Fork toggles still live as persist props (they are not in config.json): never delete them.
-    const FORK_KEEP_PROPS: [&str; 11] = [
+    const FORK_KEEP_PROPS: [&str; 12] = [
         "persist.sys.azenithconf.ramd",
         "persist.sys.azenithconf.sysperf",
         "persist.sys.azenithconf.telemetry",
@@ -249,6 +249,7 @@ pub fn migrate_props_to_json_once() {
         "persist.sys.azenithconf.blescanoff",
         "persist.sys.azenithconf.gearhead",
         "persist.sys.azenithconf.gmsbg",
+        "persist.sys.azenithconf.gmsdeep",
     ];
     let mut to_delete: Vec<String> = collected
         .into_iter()

@@ -39,7 +39,7 @@ object PropertyUtils {
     private const val FORK_FILE = "/data/adb/.config/AZenith/fork_toggles"
     private val forkKeys = setOf(
         "ramd", "sysperf", "telemetry", "taskprofile", "debloat",
-        "hdroff", "hapticoff", "screensaveroff", "blescanoff", "gearhead", "gmsbg"
+        "hdroff", "hapticoff", "screensaveroff", "blescanoff", "gearhead", "gmsbg", "gmsdeep"
     )
 
     private fun mirrorFork(key: String, value: String) {
