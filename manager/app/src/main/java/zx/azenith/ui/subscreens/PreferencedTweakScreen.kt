@@ -433,14 +433,13 @@ fun PreferenceTweakScreen(navController: NavController) {
                                     }
                                 }
                             add {
-                                Box(modifier = Modifier.alpha(if (isTranssion) 1f else 0.4f)) {
                                 JumpRow(activeId = jumpPulse, entryId = "prefs.telemetry") {
                                     ExpressiveSwitchItem(
                                                                                 icon = Icons.AutoMirrored.Rounded.Notes,
                                                                                 title = stringResource(R.string.prefs_telemetry_title),
-                                                                                summary = if (isTranssion) stringResource(R.string.prefs_telemetry_desc) else stringResource(R.string.str_unavailable_transsion),
-                                                                                checked = isTranssion && telemetryst!!,
-                                                                                enabled = isTranssion,
+                                                                                summary = stringResource(R.string.prefs_telemetry_desc),
+                                                                                checked = telemetryst!!,
+                                                                                enabled = true,
                                                                                 onCheckedChange = { isChecked ->
                                                                                     toggleWithRebootCheck("pref_telemetry", isChecked) {
                                                                                         telemetryst = isChecked
@@ -449,7 +448,6 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                     }
                                                                                 }
                                                                             )
-                                    }
                                     }
                                 }
                             add {
@@ -473,14 +471,13 @@ fun PreferenceTweakScreen(navController: NavController) {
                                 }
                                 }
                             add {
-                                Box(modifier = Modifier.alpha(if (isTranssion) 1f else 0.4f)) {
                                 JumpRow(activeId = jumpPulse, entryId = "prefs.taskprofile") {
                                     ExpressiveSwitchItem(
                                                                                 icon = Icons.Rounded.Speed,
                                                                                 title = stringResource(R.string.prefs_taskprofile_title),
-                                                                                summary = if (isTranssion) stringResource(R.string.prefs_taskprofile_desc) else stringResource(R.string.str_unavailable_transsion),
-                                                                                checked = isTranssion && taskprofilest!!,
-                                                                                enabled = isTranssion,
+                                                                                summary = stringResource(R.string.prefs_taskprofile_desc),
+                                                                                checked = taskprofilest!!,
+                                                                                enabled = true,
                                                                                 onCheckedChange = { isChecked ->
                                                                                     toggleWithRebootCheck("pref_taskprofile", isChecked) {
                                                                                         taskprofilest = isChecked
@@ -489,7 +486,6 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                     }
                                                                                 }
                                                                             )
-                                    }
                                     }
                                 }
 

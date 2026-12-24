@@ -225,7 +225,7 @@ sysperf() {
 # device_config keys from telemetry.txt (the section xos_tweak.sh applies).
 telemetry() {
     [ -f "$D/no_telemetry" ] && return 0
-    is_transsion || { log "telemetry: not a Transsion device, skipped"; return 0; }
+    is_transsion || [ "$(getprop persist.sys.azenithconf.telemetry)" = 1 ] || { log "telemetry: off on non-Transsion, skipped"; return 0; }
     _tl="$_bd/telemetry.txt"
     [ -f "$_tl" ] || { log "telemetry: telemetry.txt missing"; return 0; }
     n=0
@@ -246,7 +246,7 @@ telemetry() {
 # Not persistent: a reboot with the toggle off is the revert.
 taskprofile() {
     [ -f "$D/no_taskprofile" ] && return 0
-    is_transsion || { log "taskprofile: not a Transsion device, skipped"; return 0; }
+    is_transsion || [ "$(getprop persist.sys.azenithconf.taskprofile)" = 1 ] || { log "taskprofile: off on non-Transsion, skipped"; return 0; }
     [ "$IS_ROOT" = 1 ] || { log "taskprofile: root only, skipped"; return 0; }
     [ -f "$_bd/profile.sh" ] || { log "taskprofile: profile.sh missing"; return 0; }
     sh "$_bd/profile.sh" >/dev/null 2>&1

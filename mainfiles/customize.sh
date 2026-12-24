@@ -362,11 +362,25 @@ if [ -z "$(getprop persist.sys.azenithconf.ramd)" ]; then
 fi
 
 # Transsion toggles default (ON); Debloat stays OFF, it never turns itself on
+# telemetry/taskprofile work everywhere but default OFF on non-Transsion
+_tr="$(getprop ro.tranos.type)$(getprop ro.tranos.version)"
 for _k in sysperf telemetry taskprofile; do
+	_def=1
+	if [ -z "$_tr" ] && [ "$_k" != sysperf ]; then _def=0; fi
 	if [ -z "$(getprop persist.sys.azenithconf."$_k")" ]; then
-		setprop "persist.sys.azenithconf.$_k" 1 || resetprop -p "persist.sys.azenithconf.$_k" 1
+		setprop "persist.sys.azenithconf.$_k" "$_def" || resetprop -p "persist.sys.azenithconf.$_k" "$_def"
 	fi
 done
+# ungate_universal: once, clear the old default 1 on non-Transsion installs
+_um=/data/adb/.config/AZenith/ungate_universal
+if [ -z "$_tr" ] && [ ! -f "$_um" ]; then
+	mkdir -p "${_um%/*}" 2>/dev/null
+	for _k in telemetry taskprofile; do
+		setprop "persist.sys.azenithconf.$_k" 0 || resetprop -p "persist.sys.azenithconf.$_k" 0
+		sed -i "/^$_k=/d" "${_um%/*}/fork_toggles" 2>/dev/null
+	done
+	touch "$_um"
+fi
 if [ -z "$(getprop persist.sys.azenithconf.debloat)" ]; then
 	setprop persist.sys.azenithconf.debloat 0 || resetprop -p persist.sys.azenithconf.debloat 0
 fi
