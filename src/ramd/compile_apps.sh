@@ -48,9 +48,10 @@ rotate_log() {
 # prints "<package> <mode>" for every package whose compile_mode is not default
 list_pending() {
     awk '
-        /^    "[^"]+": *\{/ { s = $0; sub(/^    "/, "", s); sub(/".*/, "", s); pkg = s; next }
-        /^        "compile_mode": *"/ {
-            m = $0; sub(/^        "compile_mode": *"/, "", m); sub(/".*/, "", m)
+        # top-level keys: 2 or 4 spaces (daemon writes 2, manager 4)
+        /^(  |    )"[^"]+": *\{/ { s = $0; sub(/^ +"/, "", s); sub(/".*/, "", s); pkg = s; next }
+        /^(    |        )"compile_mode": *"/ {
+            m = $0; sub(/^ +"compile_mode": *"/, "", m); sub(/".*/, "", m)
             if (pkg != "" && (m == "verify" || m == "speed-profile" || m == "speed" || m == "reset")) print pkg, m
         }
     ' "$APPLIST" 2>/dev/null
