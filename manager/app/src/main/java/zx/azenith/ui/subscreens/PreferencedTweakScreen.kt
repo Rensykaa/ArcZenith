@@ -389,11 +389,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = isTranssion && sysperfstate!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_sysperf", isChecked) {
                                                                                         sysperfstate = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.sysperf", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_sysperf", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -408,11 +406,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = telemetryst!!,
                                                                                 enabled = true,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_telemetry", isChecked) {
                                                                                         telemetryst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.telemetry", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_telemetry", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -427,11 +423,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = debloatstate!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_debloat", isChecked) {
                                                                                         debloatstate = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.debloat", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_debloat", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -446,11 +440,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = taskprofilest!!,
                                                                                 enabled = true,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_taskprofile", isChecked) {
                                                                                         taskprofilest = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.taskprofile", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_taskprofile", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -467,11 +459,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = hdrst!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_hdr_off", isChecked) {
                                                                                         hdrst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.hdroff", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_hdr_off", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -487,11 +477,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = hapticst!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_haptic_off", isChecked) {
                                                                                         hapticst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.hapticoff", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_haptic_off", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -507,11 +495,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = screensaverst!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_screensaver_off", isChecked) {
                                                                                         screensaverst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.screensaveroff", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_screensaver_off", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -527,11 +513,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = blescanst!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_ble_scan_off", isChecked) {
                                                                                         blescanst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.blescanoff", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_ble_scan_off", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -547,11 +531,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 checked = gearheadst!!,
                                                                                 enabled = isTranssion,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_debloat_gearhead", isChecked) {
                                                                                         gearheadst = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.gearhead", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_debloat_gearhead", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
@@ -599,11 +581,9 @@ fun PreferenceTweakScreen(navController: NavController) {
                                                                                 summary = stringResource(R.string.prefs_ramd_desc),
                                                                                 checked = ramdstate!!,
                                                                                 onCheckedChange = { isChecked ->
-                                                                                    toggleWithRebootCheck("pref_ramd", isChecked) {
                                                                                         ramdstate = isChecked
                                                                                         PropertyUtils.set("persist.sys.azenithconf.ramd", if (isChecked) "1" else "0")
                                                                                         RebootManager.checkAgainstBaseline("pref_ramd", isChecked)
-                                                                                    }
                                                                                 }
                                                                             )
                                     }
