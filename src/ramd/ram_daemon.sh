@@ -143,12 +143,12 @@ $(grep -hv '^#' "$WL" 2>/dev/null | tr -d '\r')
 }
 # cheap change check: true when the AZenith list is new and newer than the stamp (missing file = no)
 az_gl_changed() { [ -f "$AZ_GL" ] && { [ ! -f "$AZ_STAMP" ] || [ "$AZ_GL" -nt "$AZ_STAMP" ]; }; }
-# AZenith game list (azenithApplist.json): top-level keys only (4-space indent, "pkg": {), own newline list like
+# AZenith game list (azenithApplist.json): top-level keys only (2 or 4 spaces, "pkg": {), own newline list like
 # $GAMES. Parsed only when the file is newer than the stamp; missing/empty/minified = empty list. Cheap when unchanged.
 load_az_games() {
     if ! [ -f "$AZ_GL" ]; then rm -f "$AZ_STAMP"           # list gone (uninstalled): drop the cache, $GAMES alone
     elif az_gl_changed; then
-        if sed -n 's/^ \{4\}"\([^"]*\)": *{.*/\1/p' "$AZ_GL" 2>/dev/null | grep -v '^com\.example\.' | tr -d '\r' > "$AZ_STAMP.tmp"; then
+        if sed -nE 's/^( {2}| {4})"([^"]*)": *\{.*/\2/p' "$AZ_GL" 2>/dev/null | grep -v '^com\.example\.' | tr -d '\r' > "$AZ_STAMP.tmp"; then
             mv "$AZ_STAMP.tmp" "$AZ_STAMP"
         else
             : > "$AZ_STAMP"; rm -f "$AZ_STAMP.tmp"          # unreadable file: empty list, retried on next change
