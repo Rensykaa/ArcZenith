@@ -95,4 +95,22 @@ else
     
 fi
 
+# TRAN_PROPS: Transsion ro.* props, part of the System Performance toggle.
+# Set here so they exist before the framework starts; resetprop -n is memory only,
+# so toggle OFF + reboot is the revert. fork_toggles is read instead of the persist prop.
+if [ -n "$(getprop ro.tranos.type)$(getprop ro.tranos.version)" ] &&
+    grep -qx 'sysperf=1' "$MODULE_CONFIG/fork_toggles" 2>/dev/null &&
+    [ ! -f /data/local/tmp/vixun/no_sysperf ]; then
+    for _kv in \
+        ro.transsion.sf.fling.boost.support=1 \
+        ro.transsion.disable_sf_sched=1 \
+        ro.transsion.cpubooster.group=1 \
+        ro.transsion.cpubooster.heavy_loading.support=1 \
+        ro.transsion.launcher_boost_scene_support=1 \
+        ro.transsion.appturbo.support=1 \
+        ro.transsion.appturbo.blacklist.enable=0; do
+        resetprop -n "${_kv%%=*}" "${_kv#*=}"
+    done
+fi
+
 exit 0
