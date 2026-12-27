@@ -408,7 +408,7 @@ fun TweakScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Close,
-                                                    contentDescription = "Dismiss",
+                                                    contentDescription = stringResource(R.string.gamespace_dismiss),
                                                     modifier = Modifier.size(18.dp),
                                                     tint = colorScheme.onSurfaceVariant
                                                 )
@@ -531,7 +531,7 @@ fun TweakScreen(
                                                     },
                                                     supportingContent = {
                                                         Text(
-                                                            text = "Profile tweaks, governor, and I/O scheduler overrides are currently paused.",
+                                                            text = stringResource(R.string.tweaks_paused_desc),
                                                             color = colorScheme.onSurface
                                                         )
                                                     },
@@ -866,7 +866,7 @@ fun TweakScreen(
                                     ExpressiveTile(
                                         modifier = Modifier.fillMaxSize().then(sharedTileModifier),
                                         icon = Icons.Rounded.SettingsSuggest,
-                                        label = "Renderer",
+                                        label = stringResource(R.string.renderer_label),
                                         value = formatRendererLabel(context, viewModel.currentRenderer ?: ""),
                                         showArrow = true,
                                         highlight = true,
@@ -937,7 +937,7 @@ fun TweakScreen(
                                                         modifier = Modifier.padding(top = 4.dp)
                                                     ) {
                                                         Text(
-                                                            text = if (thermalActive) "Active" else "Off",
+                                                            text = stringResource(if (thermalActive) R.string.common_active else R.string.common_off),
                                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                                             color = pillColor,
                                                             style = MaterialTheme.typography.bodySmall.copy(

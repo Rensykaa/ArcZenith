@@ -18,6 +18,8 @@
 
 package zx.azenith.ui.sidepanel
 
+import zx.azenith.R
+import androidx.compose.ui.res.stringResource
 import zx.azenith.ui.component.LocalAppBlurEnabled
 import zx.azenith.ui.component.LocalAppHazeState
 import zx.azenith.ui.component.appBarFade
@@ -67,6 +69,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -822,14 +826,14 @@ private fun SidepanelWorkspaceRow(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                 Text(
-                                    text = "Configure widgets",
+                                    text = stringResource(R.string.sidepanel_configure_widgets),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = scheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Hold & drag to reorder or add from library",
+                                    text = stringResource(R.string.sidepanel_configure_widgets_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -855,7 +859,7 @@ private fun SidepanelWorkspaceRow(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Done",
+                                        text = stringResource(R.string.quick_settings_done),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
@@ -1011,13 +1015,11 @@ private fun DetachedLeftRail(
     onDestinationSelected: (String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val navItems = remember {
-        listOf(
-            Triple("dashboard", "Home", "space_dashboard"),
-            Triple("quickSettings", "Quick", "grid_view"),
-            Triple("settings", "Settings", "tune")
-        )
-    }
+    val navItems = listOf(
+        Triple("dashboard", stringResource(R.string.nav_home), "space_dashboard"),
+        Triple("quickSettings", stringResource(R.string.sidepanel_nav_quick), "grid_view"),
+        Triple("settings", stringResource(R.string.nav_settings), "tune")
+    )
 
     val railShape = if (state.panelStyle == 0) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.small
     val railScrollState = rememberScrollState()
@@ -1125,7 +1127,7 @@ private fun DetachedLeftRail(
 
                 // Below Divider: Real Installed Quick Launch Apps
                 Text(
-                    text = "Apps",
+                    text = stringResource(R.string.nav_applist),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1200,7 +1202,7 @@ private fun DetachedLeftRail(
                                 ) {
                                     Icon(
                                         imageVector = ZXSidePanelIcons.get("remove"),
-                                        contentDescription = "Remove shortcut",
+                                        contentDescription = stringResource(R.string.sidepanel_remove_shortcut),
                                         tint = scheme.onError,
                                         modifier = Modifier.size(11.dp)
                                     )
@@ -1224,7 +1226,7 @@ private fun DetachedLeftRail(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = ZXSidePanelIcons.get("add"),
-                                contentDescription = if (state.editMode) "Edit sidepanel shortcuts" else "More floating apps",
+                                contentDescription = if (state.editMode) stringResource(R.string.sidepanel_edit_shortcuts) else stringResource(R.string.sidepanel_more_floating_apps),
                                 tint = if (state.editMode) scheme.onPrimaryContainer else scheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1361,53 +1363,174 @@ private fun MainSidepanelContent(
                     .background(panelBg)
             )
 
-            // Scrollable Widgets Feed / Subscreens (full-width so top & bottom fades span edge-to-edge)
-            AnimatedContent(
-                targetState = state.activeSubscreen,
-                transitionSpec = {
-                    if (targetState != null) {
-                        (slideInHorizontally(
-                            initialOffsetX = { 48 },
-                            animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
-                        ) + fadeIn(tween(200))) togetherWith fadeOut(tween(150))
-                    } else {
-                        fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+            // Keep HorizontalPager mounted behind subscreens so scroll positions,
+            // pagerState, and Home's video banner stay warm across subscreen trips.
+            val destinationOrder = remember { listOf("dashboard", "quickSettings", "settings") }
+            val quickSettingsListState = rememberLazyListState()
+            val pagerState = rememberPagerState(
+                initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
+            ) { destinationOrder.size }
+            var pagerLockedBySlider by remember { mutableStateOf(false) }
+            var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+            val pagerJumpAlpha = remember { Animatable(1f) }
+            val subscreenOpen = state.activeSubscreen != null
+            val pagerParallax by animateFloatAsState(
+                targetValue = if (subscreenOpen) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                label = "SidePanelPagerParallax"
+            )
+
+            LaunchedEffect(state.activeDestination) {
+                val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
+                if (pagerState.currentPage != targetPage) {
+                    programmaticTargetPage = targetPage
+                    try {
+                        if (abs(targetPage - pagerState.currentPage) > 1) {
+                            pagerJumpAlpha.animateTo(0.35f, tween(65))
+                            pagerState.scrollToPage(targetPage)
+                            pagerJumpAlpha.animateTo(1f, tween(140))
+                        } else {
+                            pagerJumpAlpha.snapTo(1f)
+                            pagerState.animateScrollToPage(targetPage)
+                        }
+                    } finally {
+                        if (programmaticTargetPage == targetPage) {
+                            programmaticTargetPage = null
+                        }
+                        if (pagerJumpAlpha.value < 1f) {
+                            pagerJumpAlpha.snapTo(1f)
+                        }
                     }
-                },
+                }
+            }
+
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+                    .collect { (settled, scrolling) ->
+                        if (!scrolling && programmaticTargetPage == null) {
+                            val targetDest = destinationOrder.getOrElse(settled) { "dashboard" }
+                            if (state.activeDestination != targetDest) {
+                                state.activeDestination = targetDest
+                            }
+                        }
+                    }
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { coords ->
                         onFeedBoundsChanged(coords.boundsInRoot())
-                    },
-                label = "MainFeedSubscreenTransition"
-            ) { currentSubscreen ->
-                if (currentSubscreen != null) {
-                    val subscreenTitle = when (currentSubscreen) {
-                        "quickTools" -> "Tools"
-                        "antiInterference" -> "Do not disturb"
-                        "networkPing" -> "Network"
-                        "thermalBattery" -> "Thermal & battery"
-                        "liveMonitor" -> "Live Monitor"
-                        "screenRecord" -> "Screen Record"
-                        "crosshair" -> "Crosshair settings"
-                        "display" -> "Color Scheme"
-                        "touchRecord" -> "Touch Macro"
-                        "touchMacroEdit" -> state.touchRecords.firstOrNull { it.id == state.editingTouchRecordId }?.name ?: "Edit Macro"
-                        "panelCustomization" -> "Panel Customization"
-                        "appsManager" -> if (state.appsPickMode) "Edit Sidepanel Apps" else "More Apps"
-                        else -> "Settings"
                     }
-                    val scrollState = rememberScrollState()
-                    val subscreenHazeState = rememberHazeState()
-                    val useBlur = state.blurSupported && state.panelBlur > 0
-                    val topOverlap by remember(scrollState) {
-                        derivedStateOf { (scrollState.value / 72f).coerceIn(0f, 1f) }
+            ) {
+                CompositionLocalProvider(
+                    LocalSidePanelPagerLock provides { locked -> pagerLockedBySlider = locked }
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = !pagerLockedBySlider && !subscreenOpen,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationX = -pagerParallax * (size.width * 0.06f)
+                                alpha = (1f - pagerParallax * 0.55f) * pagerJumpAlpha.value
+                            },
+                        beyondViewportPageCount = 2
+                    ) { page ->
+                        when (page) {
+                            0 -> {
+                                SidePanelNormalFeedList(
+                                    blocks = dashboardBlocks,
+                                    state = state,
+                                    listState = feedListState,
+                                    emptyTitle = "No widgets on home screen",
+                                    emptySubtitle = "Drag or add widgets from the widget library"
+                                )
+                            }
+                            1 -> {
+                                SidePanelQuickSettingsGrid(
+                                    state = state,
+                                    listState = quickSettingsListState
+                                )
+                            }
+                            2 -> {
+                                PanelCustomizationContent(
+                                    state = state,
+                                    blurSupported = state.blurSupported,
+                                    onConfigureWidgets = { state.toggleEditMode(true) }
+                                )
+                            }
+                        }
                     }
-                    val showBottomFade by remember(scrollState) {
-                        derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue }
-                    }
+                }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
+                // Subscreen overlay with symmetric M3 Shared Axis X slide + fade
+                AnimatedContent(
+                    targetState = state.activeSubscreen,
+                    transitionSpec = {
+                        when {
+                            targetState != null && initialState == null -> {
+                                (slideInHorizontally(
+                                    initialOffsetX = { (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
+                                ) + fadeIn(tween(180))) togetherWith ExitTransition.None
+                            }
+                            targetState == null && initialState != null -> {
+                                EnterTransition.None togetherWith (slideOutHorizontally(
+                                    targetOffsetX = { (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f)
+                                ) + fadeOut(tween(140)))
+                            }
+                            else -> {
+                                val isBack = targetState == "touchRecord" && initialState == "touchMacroEdit"
+                                (slideInHorizontally(
+                                    initialOffsetX = { if (isBack) -(it * 0.18f).roundToInt() else (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
+                                ) + fadeIn(tween(180))) togetherWith (slideOutHorizontally(
+                                    targetOffsetX = { if (isBack) (it * 0.18f).roundToInt() else -(it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f)
+                                ) + fadeOut(tween(140)))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "MainFeedSubscreenTransition"
+                ) { currentSubscreen ->
+                    if (currentSubscreen != null) {
+                        val subscreenTitle = when (currentSubscreen) {
+                            "quickTools" -> stringResource(R.string.sidepanel_quick_tools_section)
+                            "antiInterference" -> stringResource(R.string.sidepanel_tool_dnd)
+                            "networkPing" -> stringResource(R.string.quick_settings_network)
+                            "thermalBattery" -> stringResource(R.string.sidepanel_widget_thermal_title)
+                            "liveMonitor" -> stringResource(R.string.livemonitor_title)
+                            "screenRecord" -> stringResource(R.string.sidepanel_screen_record_title)
+                            "crosshair" -> stringResource(R.string.crosshair_title)
+                            "display" -> stringResource(R.string.color_scheme)
+                            "touchRecord" -> stringResource(R.string.touchmacro_title)
+                            "touchMacroEdit" -> state.touchRecords.firstOrNull { it.id == state.editingTouchRecordId }?.name ?: stringResource(R.string.touchmacro_title)
+                            "panelCustomization" -> stringResource(R.string.appearance)
+                            "appsManager" -> if (state.appsPickMode) stringResource(R.string.sidepanel_edit_apps) else stringResource(R.string.sidepanel_apps_more)
+                            else -> stringResource(R.string.nav_settings)
+                        }
+                        val scrollState = rememberScrollState()
+                        val subscreenHazeState = rememberHazeState()
+                        val useBlur = state.blurSupported && state.panelBlur > 0
+                        val topOverlap by remember(scrollState) {
+                            derivedStateOf { (scrollState.value / 72f).coerceIn(0f, 1f) }
+                        }
+                        val showBottomFade by remember(scrollState) {
+                            derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(panelBg)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {}
+                        ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1481,7 +1604,7 @@ private fun MainSidepanelContent(
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     imageVector = ZXSidePanelIcons.get("arrow_back"),
-                                                    contentDescription = "Back to Game Space",
+                                                    contentDescription = stringResource(R.string.sidepanel_back_to_gamespace),
                                                     tint = scheme.onSurface,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -1510,7 +1633,7 @@ private fun MainSidepanelContent(
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     imageVector = ZXSidePanelIcons.get(if (state.appsPickMode) "check" else "edit"),
-                                                    contentDescription = "Edit sidepanel apps",
+                                                    contentDescription = stringResource(R.string.sidepanel_edit_apps),
                                                     tint = if (state.appsPickMode) scheme.onPrimary else scheme.onSurface,
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -1534,12 +1657,12 @@ private fun MainSidepanelContent(
                                         ) {
                                             Icon(
                                                 imageVector = ZXSidePanelIcons.get("restart_alt"),
-                                                contentDescription = "Reset to default",
+                                                contentDescription = stringResource(R.string.gamespace_reset_to_default),
                                                 tint = scheme.onSurface,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = "Reset",
+                                                text = stringResource(R.string.common_reset),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = scheme.onSurface
                                             )
@@ -1616,61 +1739,11 @@ private fun MainSidepanelContent(
                             }
                         }
                     }
-                } else {
-                    val destinationOrder = remember { listOf("dashboard", "quickSettings", "settings") }
-                    val quickSettingsListState = rememberLazyListState()
-                    val pagerState = rememberPagerState(
-                        initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
-                    ) { destinationOrder.size }
-
-                    LaunchedEffect(state.activeDestination) {
-                        val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
-                        if (pagerState.currentPage != targetPage) {
-                            pagerState.animateScrollToPage(targetPage)
-                        }
-                    }
-
-                    LaunchedEffect(pagerState.settledPage) {
-                        val targetDest = destinationOrder.getOrElse(pagerState.settledPage) { "dashboard" }
-                        if (state.activeDestination != targetDest) {
-                            state.activeDestination = targetDest
-                        }
-                    }
-
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 2
-                    ) { page ->
-                        when (page) {
-                            0 -> {
-                                SidePanelNormalFeedList(
-                                    blocks = dashboardBlocks,
-                                    state = state,
-                                    listState = feedListState,
-                                    emptyTitle = "No widgets on home screen",
-                                    emptySubtitle = "Drag or add widgets from the widget library"
-                                )
-                            }
-                            1 -> {
-                                SidePanelQuickSettingsGrid(
-                                    state = state,
-                                    listState = quickSettingsListState
-                                )
-                            }
-                            2 -> {
-                                PanelCustomizationContent(
-                                    state = state,
-                                    blurSupported = state.blurSupported,
-                                    onConfigureWidgets = { state.toggleEditMode(true) }
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
     }
+}
 }
 
 @Composable
@@ -1853,7 +1926,7 @@ private fun SidePanelQuickSettingsGrid(
     val overlayTiles = listOf(
         QuickSettingTileSpec(
             key = "addon_liveMonitor",
-            label = "Monitor",
+            label = stringResource(R.string.sidepanel_tile_monitor),
             icon = "monitoring",
             active = state.liveMonitor.enabled,
             opensSettings = true,
@@ -1861,7 +1934,7 @@ private fun SidePanelQuickSettingsGrid(
         ),
         QuickSettingTileSpec(
             key = "addon_crosshair",
-            label = "Crosshair",
+            label = stringResource(R.string.crosshair_title),
             icon = "my_location",
             active = state.crosshair.enabled,
             opensSettings = true,
@@ -1869,7 +1942,7 @@ private fun SidePanelQuickSettingsGrid(
         ),
         QuickSettingTileSpec(
             key = "addon_displayTouch",
-            label = "Color",
+            label = stringResource(R.string.str_color_specification),
             icon = "display_settings",
             active = state.isDisplayFilterModified,
             opensSettings = true,
@@ -1877,7 +1950,7 @@ private fun SidePanelQuickSettingsGrid(
         ),
         QuickSettingTileSpec(
             key = "addon_touchRecord",
-            label = "Touch Macro",
+            label = stringResource(R.string.touchmacro_title),
             icon = "touch_app",
             active = state.touchRecPhase != TouchRecPhase.IDLE ||
                 state.playingTouchRecordId != null ||
@@ -1889,10 +1962,10 @@ private fun SidePanelQuickSettingsGrid(
 
     val toolTiles = state.quickTools.map { tool ->
         val shortLabel = when (tool.id) {
-            "screenshot" -> "Screenshot"
-            "record" -> "Record"
-            "bypass_charging" -> "Standby"
-            "cleanup" -> "Cleanup"
+            "screenshot" -> stringResource(R.string.sidepanel_tool_screenshot)
+            "record" -> stringResource(R.string.common_record)
+            "bypass_charging" -> stringResource(R.string.sidepanel_tile_standby)
+            "cleanup" -> stringResource(R.string.sidepanel_tile_cleanup)
             else -> tool.name
         }
         QuickSettingTileSpec(
@@ -1913,9 +1986,9 @@ private fun SidePanelQuickSettingsGrid(
 
     val antiTiles = state.antiInterference.map { item ->
         val shortLabel = when (item.id) {
-            "dnd" -> "DND"
-            "calls" -> "No Calls"
-            "autobright" -> "Lock Bright"
+            "dnd" -> stringResource(R.string.sidepanel_tool_dnd)
+            "calls" -> stringResource(R.string.sidepanel_tile_no_calls)
+            "autobright" -> stringResource(R.string.sidepanel_tile_lock_bright)
             else -> item.name
         }
         QuickSettingTileSpec(
@@ -1928,10 +2001,10 @@ private fun SidePanelQuickSettingsGrid(
     }
 
     val sections = listOf(
-        "Overlays" to overlayTiles,
-        "Quick Tools" to toolTiles,
-        "Anti-Interference" to antiTiles
-    ).filter { it.second.isNotEmpty() }
+        Triple("overlays", stringResource(R.string.sidepanel_overlays_section), overlayTiles),
+        Triple("quickTools", stringResource(R.string.sidepanel_quick_tools_section), toolTiles),
+        Triple("antiInterference", stringResource(R.string.sidepanel_anti_interference), antiTiles)
+    ).filter { it.third.isNotEmpty() }
 
     val fadeColor = scheme.surfaceContainerLow.copy(alpha = (state.panelOpacity / 100f).coerceIn(0.1f, 1f))
     val showTopFade by remember(listState) { derivedStateOf { listState.canScrollBackward } }
@@ -1946,8 +2019,8 @@ private fun SidePanelQuickSettingsGrid(
             contentPadding = PaddingValues(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            sections.forEach { (sectionTitle, sectionTiles) ->
-                item(key = "section_$sectionTitle") {
+            sections.forEach { (sectionKey, sectionTitle, sectionTiles) ->
+                item(key = "section_$sectionKey") {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -2166,12 +2239,12 @@ private fun PanelCustomizationCards(
                     }
                     Column {
                         Text(
-                            text = "Configure widgets",
+                            text = stringResource(R.string.sidepanel_configure_widgets),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = scheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Rearrange, add, or remove widgets",
+                            text = stringResource(R.string.sidepanel_configure_widgets_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
                             maxLines = 1,
@@ -2196,13 +2269,16 @@ private fun PanelCustomizationCards(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Panel position",
+                        text = stringResource(R.string.sidepanel_panel_position),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("left" to "Left", "right" to "Right").forEach { (value, label) ->
+                        listOf(
+                            "left" to stringResource(R.string.sidepanel_position_left),
+                            "right" to stringResource(R.string.sidepanel_position_right)
+                        ).forEach { (value, label) ->
                             val isSelected = state.panelSide == value
                             val pillShape = RoundedCornerShape(12.dp)
                             Surface(
@@ -2230,13 +2306,16 @@ private fun PanelCustomizationCards(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Corner style",
+                        text = stringResource(R.string.sidepanel_corner_style),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0 to "Rounded", 1 to "Compact").forEach { (value, label) ->
+                        listOf(
+                            0 to stringResource(R.string.pers_corner_rounded),
+                            1 to stringResource(R.string.sidepanel_length_compact)
+                        ).forEach { (value, label) ->
                             val isSelected = state.panelStyle == value
                             val pillShape = RoundedCornerShape(12.dp)
                             Surface(
@@ -2271,26 +2350,30 @@ private fun PanelCustomizationCards(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Appearance",
+                    text = stringResource(R.string.appearance),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 2.dp)
                 )
-                PanelSettingSlider("Opacity", state.panelOpacity, 55..100, "%") {
+                PanelSettingSlider(stringResource(R.string.livemonitor_opacity), state.panelOpacity, 55..100, "%") {
                     state.updatePanelPreference("gamespace_sidepanel_opacity", it)
                 }
-                PanelSettingSlider("Background blur", state.panelBlur, 0..60, "dp", enabled = blurSupported) {
+                PanelSettingSlider(stringResource(R.string.sidepanel_background_blur), state.panelBlur, 0..60, "dp", enabled = blurSupported) {
                     state.updatePanelPreference("gamespace_sidepanel_blur", it)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Collapsed bar length",
+                        text = stringResource(R.string.sidepanel_collapsed_bar_length),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp, top = 2.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(30 to "Compact", 50 to "Balance", 80 to "Long").forEach { (value, label) ->
+                        listOf(
+                            30 to stringResource(R.string.sidepanel_length_compact),
+                            50 to stringResource(R.string.sidepanel_length_balanced),
+                            80 to stringResource(R.string.sidepanel_length_long)
+                        ).forEach { (value, label) ->
                             val isSelected = state.panelBarLength == value
                             val pillShape = RoundedCornerShape(12.dp)
                             Surface(
@@ -2332,6 +2415,7 @@ private fun PanelSettingSlider(
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
+    val pagerLock = LocalSidePanelPagerLock.current
     val span = (range.last - range.first).coerceAtLeast(1)
     val clamped = ((value - range.first).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     var lastHapticVal by remember { mutableIntStateOf(value) }
@@ -2366,24 +2450,12 @@ private fun PanelSettingSlider(
             .height(36.dp)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHighest.copy(alpha = if (enabled) 1f else 0.5f))
-            .pointerInput(enabled, range) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { offset ->
-                    emitFromX(offset.x, size.width.toFloat())
-                }
-            }
-            .pointerInput(enabled, range) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        emitFromX(offset.x, size.width.toFloat())
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        emitFromX(change.position.x, size.width.toFloat())
-                    }
-                )
-            },
+            .sidePanelSliderDrag(
+                range,
+                enabled = enabled,
+                onPagerLock = pagerLock,
+                onDragAt = { x, w -> emitFromX(x, w) }
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         val fillWidth = maxWidth * clamped
@@ -2476,7 +2548,7 @@ private fun RightWidgetDrawer(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Widget library",
+                        text = stringResource(R.string.sidepanel_widget_library),
                         style = MaterialTheme.typography.titleMedium,
                         color = scheme.onSurface,
                         maxLines = 1,
@@ -2495,6 +2567,8 @@ private fun RightWidgetDrawer(
                     )
                 }
 
+                val resetLayoutTitle = stringResource(R.string.sidepanel_reset_widget_layout_title)
+                val resetLayoutDesc = stringResource(R.string.sidepanel_reset_widget_layout_desc)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2507,15 +2581,15 @@ private fun RightWidgetDrawer(
                             .clip(CircleShape)
                             .clickable {
                                 state.requestResetConfirm(
-                                    title = "Reset widget layout?",
-                                    message = "This restores the default widget order and library."
+                                    title = resetLayoutTitle,
+                                    message = resetLayoutDesc
                                 ) { state.resetDefaultWidgets() }
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = ZXSidePanelIcons.get("restart_alt"),
-                                contentDescription = "Reset default layout",
+                                contentDescription = stringResource(R.string.sidepanel_reset_default_layout),
                                 tint = scheme.onSurface,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -2552,13 +2626,13 @@ private fun RightWidgetDrawer(
                             )
                         }
                         Text(
-                            text = "All widgets active",
+                            text = stringResource(R.string.sidepanel_all_widgets_active),
                             style = MaterialTheme.typography.titleSmall,
                             color = scheme.onSurface,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Drag any active widget here to store it.",
+                            text = stringResource(R.string.sidepanel_all_widgets_active_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -2630,14 +2704,14 @@ private fun RightWidgetDrawer(
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = meta.title,
+                                            text = meta.localizedTitle(),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = scheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "Drag to place or tap +",
+                                            text = stringResource(R.string.sidepanel_drag_or_tap_add),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = scheme.onSurfaceVariant,
                                             maxLines = 1
@@ -2663,7 +2737,7 @@ private fun RightWidgetDrawer(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = ZXSidePanelIcons.get("add"),
-                                            contentDescription = "Add to Game Space",
+                                            contentDescription = stringResource(R.string.sidepanel_add_to_gamespace),
                                             tint = scheme.onPrimary,
                                             modifier = Modifier.size(18.dp)
                                         )
