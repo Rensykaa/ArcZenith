@@ -533,7 +533,7 @@ class ZXSidePanelStateHolder {
         screenRecAudio = screenRecAudioMode != "none"
         screenRecFloatingIndicator = prefs.getBoolean("gs_rec_floating_indicator", true)
         colorMode = prefs.getInt("color_mode", 3)
-        keyColor = prefs.getInt("key_color", 0)
+        keyColor = prefs.getInt("key_color", 0xFFF44336.toInt())
         customImageUri = prefs.getString("gamespace_sidepanel_image_uri", null)
         customImageScaleType = prefs.getInt("gamespace_sidepanel_image_scale", 0)
         loadWidgetLayoutPreferences()

@@ -521,7 +521,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 }
             }
             "color_mode" -> panelState.colorMode = prefs.getInt("color_mode", 3)
-            "key_color" -> panelState.keyColor = prefs.getInt("key_color", 0)
+            "key_color" -> panelState.keyColor = prefs.getInt("key_color", 0xFFF44336.toInt())
             "gs_rec_resolution" -> panelState.screenRecResolution = prefs.getString("gs_rec_resolution", "720p") ?: "720p"
             "gs_rec_fps" -> panelState.screenRecFps = prefs.getInt("gs_rec_fps", 60).coerceIn(30, 120)
             "gs_rec_bitrate_mbps" -> panelState.screenRecBitrateMbps = prefs.getInt("gs_rec_bitrate_mbps", 6).coerceIn(4, 24)

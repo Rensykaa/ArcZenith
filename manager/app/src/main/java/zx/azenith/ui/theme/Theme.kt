@@ -191,7 +191,7 @@ object ThemeController {
         val colorMode = ColorMode.fromValue(
             prefs.getInt("color_mode", ColorMode.SYSTEM.value)
         )
-        val keyColor = prefs.getInt("key_color", 0) 
+        val keyColor = prefs.getInt("key_color", 0xFFF44336.toInt()) 
         
         val colorSpec = ColorEngine.fromPersisted(prefs.getString("color_spec", null))
         

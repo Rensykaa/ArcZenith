@@ -215,7 +215,7 @@ internal fun SettingsAppearancePane(
     }
 
     var colorModeValue by remember { mutableIntStateOf(prefs.getInt("color_mode", ColorMode.SYSTEM.value)) }
-    var keyColorValue by remember { mutableIntStateOf(prefs.getInt("key_color", 0)) }
+    var keyColorValue by remember { mutableIntStateOf(prefs.getInt("key_color", 0xFFF44336.toInt())) }
     var appScalePercent by remember {
         mutableIntStateOf(prefs.getInt("gamespace_app_scale", 75).coerceIn(60, 100))
     }
@@ -285,7 +285,7 @@ internal fun SettingsAppearancePane(
                     colorSpec = ColorEngine.fromPersisted(prefs.getString("color_spec", null))
                 }
                 "key_color" -> {
-                    keyColorValue = prefs.getInt("key_color", 0)
+                    keyColorValue = prefs.getInt("key_color", 0xFFF44336.toInt())
                 }
                 "gamespace_app_scale" -> {
                     val updated = prefs.getInt("gamespace_app_scale", 75).coerceIn(60, 100)
