@@ -404,7 +404,7 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
     log_info!("profile", "profile applied name=balanced elapsed={:.4}s", elapsed);
 
     if !ctx.is_initialize_complete {
-        notify("Daemon Info", "AZenith is running successfully", false, 60000, None);
+        notify("Daemon Info", "ArcZenith is running successfully", false, 60000, None);
         ctx.is_initialize_complete = true;
     }
 

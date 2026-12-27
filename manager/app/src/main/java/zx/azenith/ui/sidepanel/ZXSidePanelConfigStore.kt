@@ -277,7 +277,7 @@ object ZXSidePanelConfigStore {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/json"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "AZenith Touch Macro: ${item.name}")
+                putExtra(Intent.EXTRA_SUBJECT, "ArcZenith Touch Macro: ${item.name}")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(sendIntent, "Share ${item.name}").apply {
@@ -297,7 +297,7 @@ object ZXSidePanelConfigStore {
             val maxY = obj.optInt("max_y", 0)
             val events = obj.optJSONArray("events")
             require(maxX > 0 && maxY > 0 && events != null && events.length() > 0) {
-                "Invalid AZenith Touch Macro file"
+                "Invalid ArcZenith Touch Macro file"
             }
 
             val existing = loadTouchMacros(context)

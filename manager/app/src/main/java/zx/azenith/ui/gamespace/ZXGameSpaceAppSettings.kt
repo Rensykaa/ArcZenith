@@ -1517,7 +1517,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
             if (isHome) null else allApps.find { it.packageName == pkg }
         }
         val appDetails = remember(pkg) {
-            if (isHome) Triple("Home Wallpaper", "AZenith Game Space", "") else getAppDetails(context, pkg)
+            if (isHome) Triple("Home Wallpaper", "ArcZenith Game Space", "") else getAppDetails(context, pkg)
         }
         var selectedMode by remember(pkg) {
             mutableStateOf(if (isHome) "custom" else context.getGameWallpaperMode(pkg))
@@ -1813,7 +1813,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = if (isHome) "AZenith Game Space" else pkg,
+                                                    text = if (isHome) "ArcZenith Game Space" else pkg,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = scheme.onSurfaceVariant,
                                                     maxLines = 1,

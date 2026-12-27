@@ -127,7 +127,7 @@ class ZenithReceiver : BroadcastReceiver() {
     }
 
     private fun handleNotification(context: Context, intent: Intent, manager: NotificationManager) {
-        val title = intent.getStringExtra("notifytitle") ?: "AZenith"
+        val title = intent.getStringExtra("notifytitle") ?: "ArcZenith"
         val message = intent.getStringExtra("notifytext") ?: ""
         
         val chrono = intent.getBooleanExtra("chrono_bool", 
