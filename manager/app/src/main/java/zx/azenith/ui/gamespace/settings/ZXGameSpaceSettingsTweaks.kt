@@ -18,6 +18,15 @@
 
 package zx.azenith.ui.gamespace.settings
 
+import androidx.compose.material.icons.rounded.HdrOff
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Memory
+import zx.azenith.ui.util.PropertyUtils
+import zx.azenith.ui.util.isTranssionDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -2006,6 +2015,10 @@ private fun PreferencedTweaksSubPane(
     var disableLogd by remember { mutableStateOf(false) }
     var maliSched by remember { mutableStateOf(false) }
 
+    // fork toggles, same keys and gating as PreferencedTweakScreen
+    val isTranssion = isTranssionDevice()
+    val forkState = remember { mutableStateMapOf<String, Boolean>() }
+
     val revertVersion by RebootManager.revertVersion.collectAsState()
 
     LaunchedEffect(revertVersion) {
@@ -2152,6 +2165,42 @@ private fun PreferencedTweaksSubPane(
             },
             shape = shape
         )
+    }
+
+    LaunchedEffect(revertVersion) {
+        val loaded = withContext(Dispatchers.IO) {
+            (forkToggles + forkFullModeToggles + forkTailToggles).associate {
+                it.key to (PropertyUtils.get("persist.sys.azenithconf.${it.key}") == "1")
+            }
+        }
+        forkState.putAll(loaded)
+        (forkToggles + forkFullModeToggles + forkTailToggles).forEach { t ->
+            t.baseline?.let { RebootManager.captureBaselineOnce(it, loaded.getValue(t.key)) }
+        }
+    }
+
+    if (forkState.isNotEmpty()) {
+        val visible = forkToggles +
+            (if (isFullModeEnabled) forkFullModeToggles else emptyList()) +
+            forkTailToggles
+        visible.forEach { t ->
+            cards.add { shape ->
+                val usable = !t.transsionOnly || isTranssion
+                SettingsSwitchCard(
+                    icon = t.icon,
+                    title = stringResource(t.title),
+                    summary = stringResource(if (usable) t.summary else R.string.str_unavailable_transsion),
+                    checked = usable && forkState[t.key] == true,
+                    enabled = usable,
+                    onCheckedChange = { isChecked ->
+                        forkState[t.key] = isChecked
+                        PropertyUtils.set("persist.sys.azenithconf.${t.key}", if (isChecked) "1" else "0")
+                        t.baseline?.let { RebootManager.checkAgainstBaseline(it, isChecked) }
+                    },
+                    shape = shape
+                )
+            }
+        }
     }
 
     Column(
@@ -2660,3 +2709,33 @@ private fun FreqOffsetSliderCard(
         }
     }
 }
+
+private class ForkToggle(
+    val key: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: Int,
+    val summary: Int,
+    val baseline: String?,
+    val transsionOnly: Boolean = false
+)
+
+private val forkToggles get() = listOf(
+    ForkToggle("sysperf", Icons.Rounded.Tune, R.string.prefs_sysperf_title, R.string.prefs_sysperf_desc, "pref_sysperf", true),
+    ForkToggle("telemetry", Icons.AutoMirrored.Rounded.Notes, R.string.prefs_telemetry_title, R.string.prefs_telemetry_desc, "pref_telemetry"),
+    ForkToggle("debloat", Icons.Rounded.CleaningServices, R.string.prefs_debloat_title, R.string.prefs_debloat_desc, "pref_debloat", true),
+    ForkToggle("taskprofile", Icons.Rounded.Speed, R.string.prefs_taskprofile_title, R.string.prefs_taskprofile_desc, "pref_taskprofile")
+)
+
+private val forkFullModeToggles get() = listOf(
+    ForkToggle("hdroff", Icons.Rounded.HdrOff, R.string.prefs_hdr_off_title, R.string.prefs_hdr_off_desc, "pref_hdr_off", true),
+    ForkToggle("hapticoff", Icons.Rounded.Vibration, R.string.prefs_haptic_off_title, R.string.prefs_haptic_off_desc, "pref_haptic_off", true),
+    ForkToggle("screensaveroff", Icons.Rounded.Bedtime, R.string.prefs_screensaver_off_title, R.string.prefs_screensaver_off_desc, "pref_screensaver_off", true),
+    ForkToggle("blescanoff", Icons.Rounded.BluetoothSearching, R.string.prefs_ble_scan_off_title, R.string.prefs_ble_scan_off_desc, "pref_ble_scan_off", true),
+    ForkToggle("gearhead", Icons.Rounded.DirectionsCar, R.string.prefs_debloat_gearhead_title, R.string.prefs_debloat_gearhead_desc, "pref_debloat_gearhead", true)
+)
+
+private val forkTailToggles get() = listOf(
+    ForkToggle("gmsbg", Icons.Rounded.CloudOff, R.string.prefs_gms_bg_title, R.string.prefs_gms_bg_desc, null),
+    ForkToggle("gmsdeep", Icons.Rounded.CloudOff, R.string.prefs_gms_deep_title, R.string.prefs_gms_deep_desc, null),
+    ForkToggle("ramd", Icons.Rounded.Memory, R.string.prefs_ramd_title, R.string.prefs_ramd_desc, "pref_ramd")
+)
