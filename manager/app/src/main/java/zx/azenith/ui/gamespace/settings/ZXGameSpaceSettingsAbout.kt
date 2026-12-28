@@ -629,6 +629,25 @@ internal fun SettingsAboutPane(
                             telegramUrl = "https://t.me/kanaochar",
                             onOpenUrl = { uriHandler.openUri(it) }
                         )
+
+                        Text(
+                            text = stringResource(R.string.str_fork_maintainer).uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            ),
+                            color = scheme.primary,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+
+                        DeveloperCreditCard(
+                            avatarRes = R.drawable.avatar_rensykaa,
+                            name = stringResource(R.string.str_rensykaa),
+                            role = stringResource(R.string.str_fork_maintainer),
+                            githubUrl = "https://github.com/Rensykaa",
+                            telegramUrl = "https://t.me/RenoStareal",
+                            onOpenUrl = { uriHandler.openUri(it) }
+                        )
                     }
                 }
             } else {
@@ -715,6 +734,25 @@ internal fun SettingsAboutPane(
                             role = stringResource(R.string.str_co_maintainer),
                             githubUrl = "https://github.com/kanaodnd",
                             telegramUrl = "https://t.me/kanaochar",
+                            onOpenUrl = { uriHandler.openUri(it) }
+                        )
+
+                        Text(
+                            text = stringResource(R.string.str_fork_maintainer).uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            ),
+                            color = scheme.primary,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+
+                        DeveloperCreditCard(
+                            avatarRes = R.drawable.avatar_rensykaa,
+                            name = stringResource(R.string.str_rensykaa),
+                            role = stringResource(R.string.str_fork_maintainer),
+                            githubUrl = "https://github.com/Rensykaa",
+                            telegramUrl = "https://t.me/RenoStareal",
                             onOpenUrl = { uriHandler.openUri(it) }
                         )
                     }
