@@ -24,6 +24,7 @@ for entry in "channel:$CHAT_ID" "dm:$CHAT_ID_DM"; do
     name="${entry%%:*}"
     target="${entry#*:}"
     [ -n "$target" ] || continue
+    if [ "$name" = channel ] && [ "$GITHUB_REF_NAME" != feat/ramd ]; then continue; fi
     resp=$(curl -s --retry 3 --retry-delay 5 --retry-all-errors "https://api.telegram.org/bot$BOT_TOKEN/sendDocument" \
         -F document=@"$file" \
         --form-string chat_id="$target" \
