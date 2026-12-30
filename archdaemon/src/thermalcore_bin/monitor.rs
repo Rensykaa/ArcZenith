@@ -342,6 +342,21 @@ impl ThermalMonitor {
         self.broad_guard_active = false;
     }
 
+    fn release_all_actuators(&mut self) {
+        self.release_broad_devices();
+        for device in &mut self.soft_devices {
+            if let Err(e) = device.release_immediate() {
+                self.logger.warn(&format!("Soft cooling release failed ({}): {}", device.device_type, e));
+            }
+        }
+        if self.dvfsrc_actuator.available {
+            if let Err(e) = self.dvfsrc_actuator.apply(0.0, &self.logger) {
+                self.logger.warn(&format!("DVFSRC release failed: {}", e));
+            }
+        }
+        self.current_intensity = 0.0;
+    }
+
     fn save_bandit(&self) {
         if let Err(e) = self.policy_manager.bandit.save(&self.data_path) {
             self.logger.error(&format!("Failed to save bandit data: {}", e));
@@ -377,18 +392,34 @@ impl ThermalMonitor {
             // 31.0C) matching our control targets (360 = 36.0C), while
             // thermal_zone*/temp is millidegrees (31000 = 31.0C). Normalize
             // the zone reading to deci-degrees before smoothing and blending.
-            let soc_temp_deg10 = match self.thermal_fusion.get_max_cpu_temp().map(|t| t / 100) {
-                Some(raw_soc) => smooth_soc_temp(
-                    raw_soc,
-                    &mut self.last_soc_temp,
-                    &mut self.soc_temp_filter,
+            let (soc_temp_deg10, soc_zone_name) = match self
+                .thermal_fusion
+                .get_max_cpu_temp_bounded(Some(temp))
+            {
+                Some((raw_soc_mc, zone_name)) => (
+                    smooth_soc_temp(
+                        raw_soc_mc / 100,
+                        &mut self.last_soc_temp,
+                        &mut self.soc_temp_filter,
+                    ),
+                    Some(zone_name.to_string()),
                 ),
                 None => {
                     self.last_soc_temp = None;
                     self.soc_temp_filter.values.clear();
-                    temp
+                    (temp, None)
                 }
             };
+            if soc_temp_deg10 >= SOC_TEMP_HARD_GUARD_DEG10 && !self.broad_guard_active {
+                if let Some(ref zone) = soc_zone_name {
+                    self.logger.warn(&format!(
+                        "High SoC temp {:.1}C from zone '{}' (batt {:.1}C)",
+                        soc_temp_deg10 as f32 / 10.0,
+                        zone,
+                        temp as f32 / 10.0
+                    ));
+                }
+            }
             let control_temp = compute_control_temp(temp, soc_temp_deg10);
 
             let mode_base_target = self.learning_data.determine_target(
@@ -626,7 +657,7 @@ impl ThermalMonitor {
 
         loop {
             if term_flag.load(Ordering::Relaxed) {
-                self.release_broad_devices();
+                self.release_all_actuators();
                 self.save_bandit();
                 return Ok(());
             }
