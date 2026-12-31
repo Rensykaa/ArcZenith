@@ -287,6 +287,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             "com.android.vending",
             "com.android.packageinstaller",
             "com.google.android.packageinstaller",
+            "com.android.providers.media.module",
+            "com.android.documentsui",
+            "com.google.android.documentsui",
+            "com.android.htmlviewer",
         )
 
         const val PROP_FORCE_SIDEPANEL_DEBUG = "debug.azenith.force_sidepanel"
@@ -396,6 +400,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     private var floatingAppManager: ZXFloatingAppManager? = null
     private var wasFloatingWindowsOpen = false
     private var floatingTeardownGraceUntilMs = 0L
+    @Volatile
+    private var pendingFloatingLaunchPkg: String? = null
+    @Volatile
+    private var pendingFloatingLaunchGraceUntilMs: Long = 0L
     private var rootOverlayView: View? = null
     private var crosshairView: ComposeView? = null
     private var hudView: View? = null
@@ -749,17 +757,22 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                     val now = System.currentTimeMillis()
                     pendingLaunchGraceUntilMs = now + 6_000L
                     val matchedPkg = panelState.installedApps.firstOrNull {
-                        it.name.equals(label, ignoreCase = true)
-                    }?.packageName
+                        it.packageName == label || it.name.equals(label, ignoreCase = true)
+                    }?.packageName ?: label.takeIf { candidate ->
+                        candidate.contains('.') &&
+                            candidate != packageName &&
+                            runCatching { packageManager.getApplicationInfo(candidate, 0) != null }.getOrDefault(false)
+                    }
                     if (matchedPkg != null) {
                         registerAppOpenedFromAzenith(matchedPkg)
                         pendingLaunchPkg = matchedPkg
                         lastUsageForegroundPkg = matchedPkg
                         lastUsageEventTs = now
+                        val resolvedLabel = if (label == matchedPkg) resolveAppLabel(matchedPkg) else label
                         if (activeGamePackage != matchedPkg) {
                             activeGamePackage = matchedPkg
                             panelState.activeGamePackage = matchedPkg
-                            activeGameLabel = label
+                            activeGameLabel = resolvedLabel
                             panelState.loadForApp(matchedPkg)
                         }
                     } else {
@@ -771,8 +784,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 } else {
                     serviceScope.launch(Dispatchers.IO) {
                         val forceSidepanel = isForceSidepanelEnabled()
-                        val currentFg = lastUsageForegroundPkg ?: queryForegroundPackageFromUsageStats(System.currentTimeMillis())
                         val rootGranted = checkRootGranted()
+                        val currentFg = resolveActiveGameFromDaemon(rootGranted)
+                            ?: lastUsageForegroundPkg
+                            ?: queryForegroundPackageFromUsageStats(System.currentTimeMillis())
                         val isConfigured = !currentFg.isNullOrBlank() &&
                             currentFg != packageName &&
                             !isLauncherPackage(currentFg) &&
@@ -786,6 +801,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                                 activeGameLabel = resolveAppLabel(fg)
                                 panelState.loadForApp(fg)
                                 attachOverlayIfNeeded()
+                                restoreHandlePositionForCurrentOrientation()
+                                windowManager?.let { restoreHudPositionForCurrentOrientation(it) }
                                 isHandleVisible = true
                                 startFpsChoreographer()
                             } else {
@@ -1039,6 +1056,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             panelState.showToast(getString(R.string.sidepanel_toast_cannot_float_current_game), "block")
             return
         }
+        pendingFloatingLaunchPkg = pkg
+        pendingFloatingLaunchGraceUntilMs = System.currentTimeMillis() + 3_000L
         collapsePanel()
         serviceScope.launch {
             delay(140)
@@ -1203,12 +1222,34 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             }
 
             override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-                // Consume system cutout/bar insets so WindowManager does not create a safe-area gap on the left/right edge
-                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    WindowInsets.CONSUMED
+                // Capture system bars + display cutout insets for full-screen edit mode,
+                // while consuming them so WindowManager does not create a safe-area gap on the edge.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val safe = insets.getInsets(
+                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    )
+                    if (panelState.safeInsetLeftPx != safe.left) panelState.safeInsetLeftPx = safe.left
+                    if (panelState.safeInsetTopPx != safe.top) panelState.safeInsetTopPx = safe.top
+                    if (panelState.safeInsetRightPx != safe.right) panelState.safeInsetRightPx = safe.right
+                    if (panelState.safeInsetBottomPx != safe.bottom) panelState.safeInsetBottomPx = safe.bottom
+                    return WindowInsets.CONSUMED
                 } else {
                     @Suppress("DEPRECATION")
-                    insets.consumeSystemWindowInsets()
+                    val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) insets.displayCutout else null
+                    @Suppress("DEPRECATION")
+                    val left = maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
+                    @Suppress("DEPRECATION")
+                    val top = maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0)
+                    @Suppress("DEPRECATION")
+                    val right = maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
+                    @Suppress("DEPRECATION")
+                    val bottom = maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0)
+                    if (panelState.safeInsetLeftPx != left) panelState.safeInsetLeftPx = left
+                    if (panelState.safeInsetTopPx != top) panelState.safeInsetTopPx = top
+                    if (panelState.safeInsetRightPx != right) panelState.safeInsetRightPx = right
+                    if (panelState.safeInsetBottomPx != bottom) panelState.safeInsetBottomPx = bottom
+                    @Suppress("DEPRECATION")
+                    return insets.consumeSystemWindowInsets()
                 }
             }
 
@@ -1976,6 +2017,36 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         return false
     }
 
+    private fun resolveActiveGameFromDaemon(rootGranted: Boolean): String? {
+        if (AZenithIpcClient.sysDaemonConnected.value) {
+            val info = AZenithIpcClient.gameInfo.value
+            if (info.isActive && info.packageName.isNotBlank()) {
+                val alive = (info.pid > 0 && runCatching { File("/proc/${info.pid}").exists() }.getOrDefault(false)) ||
+                    isPackageRunning(info.packageName, rootGranted)
+                if (alive) return info.packageName
+            }
+        }
+        for ((path, allowSu) in listOf(APP_GAMEINFO_PATH to false, DAEMON_GAMEINFO_PATH to rootGranted)) {
+            val raw = telemetryCollector.readFileTextDirectOrSu(path, allowSu) ?: continue
+            val firstLine = raw.lineSequence().firstOrNull()?.trim().orEmpty()
+            if (firstLine.isEmpty() || firstLine.equals("NULL", ignoreCase = true)) continue
+            val parts = firstLine.split(Regex("\\s+"))
+            val pkg = parts.getOrNull(0)?.trim().orEmpty()
+            if (pkg.isEmpty() || pkg.equals("NULL", ignoreCase = true)) continue
+            val pid = parts.getOrNull(1)?.toIntOrNull() ?: -1
+            val alive = (pid > 0 && runCatching { File("/proc/$pid").exists() }.getOrDefault(false)) ||
+                isPackageRunning(pkg, rootGranted)
+            if (alive) return pkg
+        }
+        val statusText = AZenithIpcClient.systemStatusRaw.value
+            .takeIf { AZenithIpcClient.sysDaemonConnected.value && it.isNotBlank() }
+            ?: telemetryCollector.readFileTextDirectOrSu(APP_STATUS_MIRROR_PATH, false)
+            ?: telemetryCollector.readFileTextDirectOrSu(APP_STATUS_PATH, rootGranted)
+        val focusedLine = statusText?.lineSequence()?.firstOrNull { it.startsWith("focused_app ") }
+        return focusedLine?.substringAfter("focused_app ")?.substringBefore(" ")?.trim()
+            ?.takeIf { it.isNotEmpty() && it != "unknown" && it != "none" }
+    }
+
     private fun isGameActiveInGameInfo(rootGranted: Boolean): Boolean {
         if (AZenithIpcClient.sysDaemonConnected.value) {
             val info = AZenithIpcClient.gameInfo.value
@@ -2335,6 +2406,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         val isHostedFloatingApp = sidepanelEnabled &&
                             (floatingAppManager?.isPackageHosted(focusedPkg) == true ||
                                 floatingAppManager?.sessions?.any { it.packageName == focusedPkg } == true)
+                        val isPendingFloatingLaunch = sidepanelEnabled &&
+                            nowMs < pendingFloatingLaunchGraceUntilMs &&
+                            focusedPkg == pendingFloatingLaunchPkg
                         val isHomeLauncher = isLauncherPackage(focusedPkg)
                         val isConfiguredGame = focusedPkg != packageName &&
                             !isHomeLauncher &&
@@ -2346,7 +2420,15 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         val isTransientOverlay = (isHandleVisible || isViewAttached || hasFloatingWindows) &&
                             isTransientOverlayPackage(focusedPkg)
 
-                        if (screenAwake && (isHostedFloatingApp || isTransientOverlay)) {
+                        val hasVisibleFloatingWindows = hasFloatingWindows &&
+                            floatingAppManager?.isOverlaysHidden() != true
+                        val isActiveFloatingContext = sidepanelEnabled &&
+                            hasVisibleFloatingWindows &&
+                            !isHomeLauncher &&
+                            focusedPkg != packageName &&
+                            isGameActiveInGameInfo(rootGranted)
+
+                        if (screenAwake && (isHostedFloatingApp || isPendingFloatingLaunch || isTransientOverlay || isActiveFloatingContext)) {
                             withContext(Dispatchers.Main) {
                                 floatingAppManager?.setOverlaysHidden(false)
                                 attachOverlayIfNeeded()
@@ -2683,11 +2765,14 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         }.getOrNull()
         serviceScope.launch(Dispatchers.IO) {
-            if (!ZXSidePanelMediaListenerService.isEnabled(this@ZXSidePanelService) && checkRootGranted()) {
-                runCatching {
-                    Shell.cmd(
-                        "cmd notification allow_listener ${ZXSidePanelMediaListenerService.COMPONENT_FLAT}"
-                    ).exec()
+            if (!ZXSidePanelMediaListenerService.isEnabled(this@ZXSidePanelService)) {
+                val grantedViaIpc = AZenithIpcClient.ensureManagerPermissions()
+                if (!grantedViaIpc && checkRootGranted()) {
+                    runCatching {
+                        Shell.cmd(
+                            "cmd notification allow_listener ${ZXSidePanelMediaListenerService.COMPONENT_FLAT}"
+                        ).exec()
+                    }
                 }
                 delay(250L)
             }
@@ -3100,12 +3185,13 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         }
 
         if (!wroteDirect) {
-            val fracStr = String.format(Locale.US, "%.4f", fraction.coerceIn(0.01f, 1f))
+            val clampedFrac = fraction.coerceIn(0.01f, 1f)
+            val fracStr = String.format(Locale.US, "%.4f", clampedFrac)
             brightnessApplyJob?.cancel()
             brightnessApplyJob = serviceScope.launch(Dispatchers.IO) {
                 if (!isCommit) delay(24)
-                if (checkRootGranted()) {
-                    lastSelfBrightnessWriteMs = android.os.SystemClock.uptimeMillis()
+                lastSelfBrightnessWriteMs = android.os.SystemClock.uptimeMillis()
+                if (!AZenithIpcClient.setBrightness(clampedFrac) && checkRootGranted()) {
                     Shell.cmd(
                         "$DAEMON_BIN --set-brightness $fracStr 2>/dev/null || " +
                             "cmd display set-brightness $fracStr 2>/dev/null || " +
@@ -3140,8 +3226,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             volumeApplyJob?.cancel()
             volumeApplyJob = serviceScope.launch(Dispatchers.IO) {
                 if (!isCommit) delay(24)
-                if (checkRootGranted()) {
-                    lastSelfVolumeWriteMs = android.os.SystemClock.uptimeMillis()
+                lastSelfVolumeWriteMs = android.os.SystemClock.uptimeMillis()
+                if (!AZenithIpcClient.setVolume(AudioManager.STREAM_MUSIC, clampedTarget) && checkRootGranted()) {
                     Shell.cmd(
                         "cmd media_session volume --stream 3 --set $clampedTarget 2>/dev/null || " +
                             "media volume --stream 3 --set $clampedTarget 2>/dev/null"
@@ -3201,8 +3287,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             "cleanup" -> {
                 serviceScope.launch(Dispatchers.IO) {
                     val beforeKb = readMemAvailableKb()
-                    val rootGranted = checkRootGranted()
-                    if (rootGranted) {
+                    if (!AZenithIpcClient.clearBackgroundApps() && checkRootGranted()) {
                         val utilBin = "/data/adb/modules/AZenith/system/bin/sys.azenith-utilityconf"
                         val cmd = if (File(utilBin).exists()) {
                             "$utilBin clearbackgroundapps"
@@ -3238,26 +3323,26 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 collapsePanel()
                 serviceScope.launch(Dispatchers.IO) {
                     delay(280L)
-                    val rootGranted = checkRootGranted()
-                    var saved = false
-                    if (rootGranted) {
-                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                            .format(java.util.Date())
-                        val outDir = "/sdcard/Pictures/Screenshots"
-                        val outPath = "$outDir/AZenith_$ts.png"
+                    val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                        .format(java.util.Date())
+                    val outDir = "/sdcard/Pictures/Screenshots"
+                    val outPath = "$outDir/AZenith_$ts.png"
+                    var saved = AZenithIpcClient.takeScreenshot(outPath)
+                    if (!saved && checkRootGranted()) {
                         val res = Shell.cmd("mkdir -p '$outDir' && screencap -p '$outPath'").exec()
                         saved = res.isSuccess
-                        if (saved) {
-                            runCatching {
-                                android.media.MediaScannerConnection.scanFile(
-                                    this@ZXSidePanelService,
-                                    arrayOf(outPath),
-                                    arrayOf("image/png"),
-                                    null
-                                )
-                            }
-                        } else {
+                        if (!saved) {
                             saved = Shell.cmd("input keyevent 120").exec().isSuccess
+                        }
+                    }
+                    if (saved && File(outPath).exists()) {
+                        runCatching {
+                            android.media.MediaScannerConnection.scanFile(
+                                this@ZXSidePanelService,
+                                arrayOf(outPath),
+                                arrayOf("image/png"),
+                                null
+                            )
                         }
                     }
                     withContext(Dispatchers.Main) {
@@ -3289,7 +3374,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
         if (!wroteDirect) {
             serviceScope.launch(Dispatchers.IO) {
-                if (checkRootGranted()) {
+                if (!AZenithIpcClient.setAutoBrightness(targetMode == 1) && checkRootGranted()) {
                     Shell.cmd("settings put --user current system screen_brightness_mode $targetMode").submit()
                 }
             }
@@ -3301,14 +3386,16 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             "dnd" -> {
                 lastSelfDndWriteMs = android.os.SystemClock.uptimeMillis()
                 serviceScope.launch(Dispatchers.IO) {
-                    if (!checkRootGranted()) {
-                        withContext(Dispatchers.Main) {
-                            panelState.syncSystemDndState(readSystemDndOn())
-                        }
-                        return@launch
-                    }
                     val mode = if (active) "priority" else "off"
-                    Shell.cmd("cmd notification set_dnd $mode").exec()
+                    if (!AZenithIpcClient.setDnd(mode)) {
+                        if (!checkRootGranted()) {
+                            withContext(Dispatchers.Main) {
+                                panelState.syncSystemDndState(readSystemDndOn())
+                            }
+                            return@launch
+                        }
+                        Shell.cmd("cmd notification set_dnd $mode").exec()
+                    }
                     delay(150L)
                     val actual = readSystemDndOn()
                     withContext(Dispatchers.Main) {
@@ -3350,11 +3437,33 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         )
     }
 
+    private fun restoreGlobalColorSchemeViaIpc(): Boolean {
+        val raw = runCatching { ConfigUtils.load().schemeConfig.trim() }.getOrDefault("")
+        if (raw.isNotEmpty()) {
+            val parts = raw.split(Regex("\\s+")).mapNotNull { it.toFloatOrNull() }
+            if (parts.size >= 4) {
+                val rRaw = parts[0].toInt()
+                val gRaw = parts[1].toInt()
+                val bRaw = parts[2].toInt()
+                val sRaw = parts[3].toInt()
+                if (rRaw != 1000 || gRaw != 1000 || bRaw != 1000 || sRaw != 1000) {
+                    return AZenithIpcClient.setColorScheme(
+                        true,
+                        (parts[0] / 1000f).coerceIn(0.2f, 1.5f),
+                        (parts[1] / 1000f).coerceIn(0.2f, 1.5f),
+                        (parts[2] / 1000f).coerceIn(0.2f, 1.5f),
+                        (parts[3] / 1000f).coerceIn(0f, 2.0f)
+                    )
+                }
+            }
+        }
+        return AZenithIpcClient.setColorScheme(false, 1f, 1f, 1f, 1f)
+    }
+
     private fun applyDisplayFilterDebounced() {
         displayFilterJob?.cancel()
         displayFilterJob = serviceScope.launch(Dispatchers.IO) {
             delay(80L)
-            if (!checkRootGranted()) return@launch
             val rPct = panelState.rgbRed
             val gPct = panelState.rgbGreen
             val bPct = panelState.rgbBlue
@@ -3363,8 +3472,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             val isDefault = !panelState.isDisplayFilterModified
             if (isDefault) {
                 if (displayFilterApplied) {
-                    val restoreCmds = buildRestoreGlobalColorSchemeCmds()
-                    Shell.cmd(*restoreCmds.toTypedArray()).submit()
+                    if (!restoreGlobalColorSchemeViaIpc() && checkRootGranted()) {
+                        val restoreCmds = buildRestoreGlobalColorSchemeCmds()
+                        Shell.cmd(*restoreCmds.toTypedArray()).submit()
+                    }
                     displayFilterApplied = false
                 }
                 return@launch
@@ -3375,13 +3486,16 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             val b = (bPct / 100f).coerceIn(0f, 2.0f)
             val sat = (satPct / 100f).coerceIn(0f, 2.0f)
 
-            val matrixCmd = String.format(
-                Locale.US,
-                "service call SurfaceFlinger 1015 i32 1 f %.4f f 0 f 0 f 0 f 0 f %.4f f 0 f 0 f 0 f 0 f %.4f f 0 f 0 f 0 f 0 f 1",
-                r, g, b
-            )
-            val satCmd = String.format(Locale.US, "service call SurfaceFlinger 1022 f %.3f", sat)
-            Shell.cmd(matrixCmd, satCmd).submit()
+            if (!AZenithIpcClient.setColorScheme(true, r, g, b, sat)) {
+                if (!checkRootGranted()) return@launch
+                val matrixCmd = String.format(
+                    Locale.US,
+                    "service call SurfaceFlinger 1015 i32 1 f %.4f f 0 f 0 f 0 f 0 f %.4f f 0 f 0 f 0 f 0 f %.4f f 0 f 0 f 0 f 0 f 1",
+                    r, g, b
+                )
+                val satCmd = String.format(Locale.US, "service call SurfaceFlinger 1022 f %.3f", sat)
+                Shell.cmd(matrixCmd, satCmd).submit()
+            }
             displayFilterApplied = true
         }
     }
@@ -3390,23 +3504,27 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         displayFilterJob?.cancel()
         displayFilterJob = null
 
-        val cmds = mutableListOf<String>()
-        savedBrightnessMode?.let { mode ->
-            savedBrightnessMode = null
-            cmds.add("settings put system screen_brightness_mode $mode")
-        }
+        val brightnessModeToRestore = savedBrightnessMode
+        savedBrightnessMode = null
         val shouldRestoreDisplay = displayFilterApplied
         if (shouldRestoreDisplay) {
             displayFilterApplied = false
         }
-        if (cmds.isNotEmpty() || shouldRestoreDisplay) {
+        if (brightnessModeToRestore != null || shouldRestoreDisplay) {
             Thread {
-                val allCmds = cmds.toMutableList()
-                if (shouldRestoreDisplay) {
-                    allCmds.addAll(buildRestoreGlobalColorSchemeCmds())
+                val fallbackCmds = mutableListOf<String>()
+                if (brightnessModeToRestore != null) {
+                    if (!AZenithIpcClient.setAutoBrightness(brightnessModeToRestore == 1)) {
+                        fallbackCmds.add("settings put system screen_brightness_mode $brightnessModeToRestore")
+                    }
                 }
-                if (allCmds.isNotEmpty()) {
-                    runCatching { Shell.cmd(*allCmds.toTypedArray()).submit() }
+                if (shouldRestoreDisplay) {
+                    if (!restoreGlobalColorSchemeViaIpc()) {
+                        fallbackCmds.addAll(buildRestoreGlobalColorSchemeCmds())
+                    }
+                }
+                if (fallbackCmds.isNotEmpty()) {
+                    runCatching { Shell.cmd(*fallbackCmds.toTypedArray()).submit() }
                 }
             }.start()
         }
@@ -4062,32 +4180,39 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
         touchRecJob?.cancel()
         touchRecJob = serviceScope.launch(Dispatchers.IO) {
-            val hasRoot = runCatching { Shell.isAppGrantedRoot() ?: Shell.getShell().isRoot }.getOrDefault(false)
-            if (!hasRoot) {
-                activeTouchRecStopFlagPath = null
-                activeTouchRecOutPath = null
-                withContext(Dispatchers.Main) {
-                    panelState.touchRecPhase = TouchRecPhase.IDLE
-                    panelState.showToast(getString(R.string.sidepanel_toast_touchrec_requires_root), "touch_app")
-                }
-                return@launch
-            }
-
             runCatching {
                 statusFile.delete()
                 stopFlagFile.delete()
                 outFile.delete()
             }
 
-            val procJob = launch {
-                runDedicatedRootCommand(
-                    "$DAEMON_BIN --touchrec record '${outFile.absolutePath}' '${statusFile.absolutePath}' '${stopFlagFile.absolutePath}'"
-                ) { activeTouchRecProcess = it }
-                activeTouchRecProcess = null
+            val startedViaIpc = AZenithIpcClient.startMacroRecord(
+                outFile.absolutePath,
+                statusFile.absolutePath,
+                stopFlagFile.absolutePath
+            )
+            var procJob: Job? = null
+            if (!startedViaIpc) {
+                val hasRoot = runCatching { Shell.isAppGrantedRoot() ?: Shell.getShell().isRoot }.getOrDefault(false)
+                if (!hasRoot) {
+                    activeTouchRecStopFlagPath = null
+                    activeTouchRecOutPath = null
+                    withContext(Dispatchers.Main) {
+                        panelState.touchRecPhase = TouchRecPhase.IDLE
+                        panelState.showToast(getString(R.string.sidepanel_toast_touchrec_requires_root), "touch_app")
+                    }
+                    return@launch
+                }
+                procJob = launch {
+                    runDedicatedRootCommand(
+                        "$DAEMON_BIN --touchrec record '${outFile.absolutePath}' '${statusFile.absolutePath}' '${stopFlagFile.absolutePath}'"
+                    ) { activeTouchRecProcess = it }
+                    activeTouchRecProcess = null
+                }
             }
 
             var enteredRecording = false
-            while (procJob.isActive && isActive) {
+            while (isActive && (if (startedViaIpc) AZenithIpcClient.isMacroRunning(true) else procJob?.isActive == true)) {
                 delay(60L)
                 if (!enteredRecording) {
                     val st = runCatching {
@@ -4107,7 +4232,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
             val finalStatus = runCatching {
                 if (statusFile.exists()) {
-                    if (!statusFile.canRead()) {
+                    if (!statusFile.canRead() && !startedViaIpc) {
                         Shell.cmd("chmod 644 '${statusFile.absolutePath}' 2>/dev/null").exec()
                     }
                     statusFile.readText().trim()
@@ -4117,13 +4242,19 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             runCatching {
                 statusFile.delete()
                 stopFlagFile.delete()
-                Shell.cmd("rm -f '${statusFile.absolutePath}' '${stopFlagFile.absolutePath}' 2>/dev/null").exec()
+                if (!AZenithIpcClient.deleteMacroFile(statusFile.absolutePath)) {
+                    Shell.cmd("rm -f '${statusFile.absolutePath}' '${stopFlagFile.absolutePath}' 2>/dev/null").exec()
+                } else {
+                    AZenithIpcClient.deleteMacroFile(stopFlagFile.absolutePath)
+                }
             }
             activeTouchRecStopFlagPath = null
             activeTouchRecOutPath = null
 
             if (finalStatus == "done") {
-                Shell.cmd("chmod 644 '${outFile.absolutePath}' 2>/dev/null").exec()
+                if (!startedViaIpc) {
+                    Shell.cmd("chmod 644 '${outFile.absolutePath}' 2>/dev/null").exec()
+                }
                 if (outFile.exists() && outFile.length() > 2L) {
                     val durationMs = runCatching {
                         JSONObject(outFile.readText()).optLong("duration_ms", 0L)
@@ -4142,7 +4273,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
             runCatching {
                 outFile.delete()
-                Shell.cmd("rm -f '${outFile.absolutePath}' 2>/dev/null").exec()
+                if (!AZenithIpcClient.deleteMacroFile(outFile.absolutePath)) {
+                    Shell.cmd("rm -f '${outFile.absolutePath}' 2>/dev/null").exec()
+                }
             }
             withContext(Dispatchers.Main) {
                 panelState.touchRecPhase = TouchRecPhase.IDLE
@@ -4199,7 +4332,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         if (path != null) {
             serviceScope.launch(Dispatchers.IO) {
                 runCatching { File(path).delete() }
-                Shell.cmd("rm -f '$path' 2>/dev/null").exec()
+                if (!AZenithIpcClient.deleteMacroFile(path)) {
+                    Shell.cmd("rm -f '$path' 2>/dev/null").exec()
+                }
             }
         }
     }
@@ -4225,20 +4360,25 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             panelState.touchRecPhase = TouchRecPhase.IDLE
             panelState.touchRecStartMs = 0L
             serviceScope.launch(Dispatchers.IO) {
+                val stoppedViaIpc = AZenithIpcClient.stopMacroRecord(true)
                 runCatching { proc?.destroy() }
-                Shell.cmd("pkill -TERM -f 'touchrec record' 2>/dev/null").exec()
+                if (!stoppedViaIpc) {
+                    Shell.cmd("pkill -TERM -f 'touchrec record' 2>/dev/null").exec()
+                }
                 if (stopPath != null) {
                     runCatching { File(stopPath).delete() }
-                    Shell.cmd("rm -f '$stopPath' 2>/dev/null").exec()
+                    if (!stoppedViaIpc) Shell.cmd("rm -f '$stopPath' 2>/dev/null").exec()
                 }
                 if (outPath != null) {
                     runCatching { File(outPath).delete() }
-                    Shell.cmd("rm -f '$outPath' 2>/dev/null").exec()
+                    if (!stoppedViaIpc) Shell.cmd("rm -f '$outPath' 2>/dev/null").exec()
                 }
             }
-        } else if (stopPath == null) {
+        } else {
             serviceScope.launch(Dispatchers.IO) {
-                Shell.cmd("pkill -TERM -f 'touchrec record' 2>/dev/null").exec()
+                if (!AZenithIpcClient.stopMacroRecord(false) && stopPath == null) {
+                    Shell.cmd("pkill -TERM -f 'touchrec record' 2>/dev/null").exec()
+                }
             }
         }
     }
@@ -4284,12 +4424,29 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 runCatching { playStopFile.delete() }
                 return@launch
             }
-            val speedStr = String.format(Locale.US, "%.2f", item.speed.coerceIn(0.5f, 2.0f))
-            val loopArg = if (item.loopMode) 0 else 1
-            val (exitCode, errText) = runDedicatedRootCommand(
-                "$DAEMON_BIN --touchrec play '${item.filePath}' $speedStr $loopArg '${playStopFile.absolutePath}'"
-            ) { activeTouchPlayProcess = it }
-            activeTouchPlayProcess = null
+            val clampedSpeed = item.speed.coerceIn(0.5f, 2.0f)
+            val startedViaIpc = AZenithIpcClient.startMacroPlay(
+                item.filePath,
+                clampedSpeed,
+                item.loopMode,
+                playStopFile.absolutePath
+            )
+            var exitCode = 0
+            var errText = ""
+            if (startedViaIpc) {
+                while (isActive && AZenithIpcClient.isMacroRunning(false)) {
+                    delay(60L)
+                }
+            } else {
+                val speedStr = String.format(Locale.US, "%.2f", clampedSpeed)
+                val loopArg = if (item.loopMode) 0 else 1
+                val res = runDedicatedRootCommand(
+                    "$DAEMON_BIN --touchrec play '${item.filePath}' $speedStr $loopArg '${playStopFile.absolutePath}'"
+                ) { activeTouchPlayProcess = it }
+                exitCode = res.first
+                errText = res.second
+                activeTouchPlayProcess = null
+            }
             if (activeTouchPlayStopFlagPath == playStopFile.absolutePath) {
                 activeTouchPlayStopFlagPath = null
             }
@@ -4328,16 +4485,19 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         panelState.playingTouchRecordStartMs = 0L
         if (wasPlaying) {
             serviceScope.launch(Dispatchers.IO) {
-                // Give archdaemon --touchrec time to observe the stop flag and emit
-                // clean MT slot + BTN_TOUCH=0 release before falling back to SIGTERM.
-                var waitedMs = 0L
-                while (waitedMs < 350L && proc != null && runCatching { proc.isAlive }.getOrDefault(false)) {
-                    delay(25L)
-                    waitedMs += 25L
-                }
-                if (proc != null && runCatching { proc.isAlive }.getOrDefault(false)) {
-                    runCatching { proc.destroy() }
-                    Shell.cmd("pkill -TERM -f 'touchrec play' 2>/dev/null").exec()
+                val stoppedViaIpc = AZenithIpcClient.stopMacroPlay()
+                if (!stoppedViaIpc) {
+                    // Give archdaemon --touchrec time to observe the stop flag and emit
+                    // clean MT slot + BTN_TOUCH=0 release before falling back to SIGTERM.
+                    var waitedMs = 0L
+                    while (waitedMs < 350L && proc != null && runCatching { proc.isAlive }.getOrDefault(false)) {
+                        delay(25L)
+                        waitedMs += 25L
+                    }
+                    if (proc != null && runCatching { proc.isAlive }.getOrDefault(false)) {
+                        runCatching { proc.destroy() }
+                        Shell.cmd("pkill -TERM -f 'touchrec play' 2>/dev/null").exec()
+                    }
                 }
                 prevJob?.cancel()
                 if (stopPath != null) {
@@ -4355,7 +4515,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         }
         serviceScope.launch(Dispatchers.IO) {
             runCatching { File(item.filePath).delete() }
-            Shell.cmd("rm -f '${item.filePath}' 2>/dev/null").exec()
+            if (!AZenithIpcClient.deleteMacroFile(item.filePath)) {
+                Shell.cmd("rm -f '${item.filePath}' 2>/dev/null").exec()
+            }
         }
         saveTouchRecords()
         syncTouchTriggerOverlays()
