@@ -25,6 +25,7 @@ mod core;
 mod daemon;
 mod dex;
 mod fileops;
+mod fork_ipc;
 mod gamelist;
 mod io;
 mod ipc;

@@ -830,6 +830,7 @@ impl Remotable for DaemonStub {
                 reply.write(dump.as_str())?;
                 Ok(())
             }
+            c if c >= crate::fork_ipc::TX_FORK_BASE => crate::fork_ipc::handle(c, reader, reply),
             _ => Err(StatusCode::UnknownTransaction),
         }
     }
