@@ -65,12 +65,7 @@ object PropertyUtils {
     fun set(key: String, value: String) {
         mirrorFork(key, value)
         if (AZenithIpcClient.setProp(key, value)) return
-        try {
-            setMethod.invoke(null, key, value)
-        } catch (e: Exception) {
-            val safeValue = value.replace("'", "'\\''")
-            Shell.cmd("setprop $key '$safeValue'").submit()
-        }
+        runCatching { setMethod.invoke(null, key, value) }
     }
 }
 

@@ -1104,6 +1104,21 @@ fn handle_rpc_get_daemon_info_json() -> String {
     };
     let update_apk_available = std::path::Path::new(UPDATE_APK_PATH).exists();
     let module_update_pending = std::path::Path::new(UPDATE_PENDING_PATH).exists();
+    let root_manager = if std::path::Path::new("/data/adb/ksu").exists() {
+        "KernelSU"
+    } else if std::path::Path::new("/data/adb/magisk").exists() {
+        "Magisk"
+    } else if std::path::Path::new("/data/adb/ap").exists() {
+        "APatch"
+    } else {
+        "Superuser"
+    };
+    let full_mode = fs::read_to_string("/data/adb/.config/AZenith/debug/FullMode")
+        .map(|s| {
+            let t = s.trim();
+            !t.is_empty() && t != "0"
+        })
+        .unwrap_or(false);
 
     serde_json::json!({
         "pid": std::process::id(),
@@ -1113,6 +1128,8 @@ fn handle_rpc_get_daemon_info_json() -> String {
         "selinuxEnforcing": selinux_enforcing,
         "updateApkAvailable": update_apk_available,
         "moduleUpdatePendingReboot": module_update_pending,
+        "rootManager": root_manager,
+        "fullMode": full_mode,
     })
     .to_string()
 }
@@ -1756,9 +1773,9 @@ fn handle_rpc_delete_macro_file(path: &str) -> bool {
     }
 }
 
-const THERMAL_DECISION_LOG_PATH: &str = "/data/adb/.config/AZenith/thermalcore/thermal-decisions.jsonl";
-const THERMAL_LEARNING_DAT_PATH: &str = "/data/adb/.config/AZenith/thermalcore/learning.dat";
-const THERMAL_BANDIT_DAT_PATH: &str = "/data/adb/.config/AZenith/thermalcore/bandit.dat";
+const THERMAL_DECISION_LOG_PATH: &str = "/data/adb/.config/AZenith/debug/thermal-decisions.jsonl";
+const THERMAL_LEARNING_DAT_PATH: &str = "/data/adb/.config/AZenith/debug/learning.dat";
+const THERMAL_BANDIT_DAT_PATH: &str = "/data/adb/.config/AZenith/debug/bandit.dat";
 const FRAMERATEDATA_DIR: &str = "/data/adb/.config/AZenith/frameratedata";
 
 fn self_exe_path() -> std::path::PathBuf {

@@ -226,10 +226,10 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                 // The handshake gates the status text: the module cannot be judged until the
                 // shell is up, so anything earlier reports root progress rather than a verdict.
                 val bannerStatus = when (uiState.startupStage) {
-                    StartupStage.WaitingForRoot -> stringResource(R.string.status_waiting_for_root)
-                    StartupStage.RootGranted -> stringResource(R.string.root_granted)
+                    StartupStage.WaitingForRoot -> stringResource(R.string.status_connecting_daemon)
+                    StartupStage.RootGranted -> stringResource(R.string.ipc_connected)
                     StartupStage.FetchingModule -> stringResource(R.string.status_fetching)
-                    StartupStage.RootUnavailable -> stringResource(R.string.status_root_unavailable)
+                    StartupStage.RootUnavailable -> stringResource(R.string.status_daemon_unavailable)
                     StartupStage.Ready ->
                         if (!uiState.moduleInstalled) stringResource(R.string.module_not_installed)
                         else stringResource(uiState.serviceStatusRes)
@@ -340,9 +340,9 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
 
                                 InfoTile(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    icon = Icons.Rounded.Security,
+                                    icon = Icons.Rounded.Link,
                                     iconOverride = rootIcon(uiState.rootStatusState),
-                                    label = stringResource(R.string.root_access),
+                                    label = stringResource(R.string.ipc_service),
                                     value = stringResource(rootValueRes(uiState.rootStatusState)),
                                     tone = rootTone(uiState.rootStatusState),
                                     highlight = false,
@@ -522,9 +522,9 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
 
                             InfoTile(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                                icon = Icons.Rounded.Security,
+                                icon = Icons.Rounded.Link,
                                 iconOverride = rootIcon(uiState.rootStatusState),
-                                label = stringResource(R.string.root_access),
+                                label = stringResource(R.string.ipc_service),
                                 value = stringResource(rootValueRes(uiState.rootStatusState)),
                                 tone = rootTone(uiState.rootStatusState),
                                 highlight = false,
@@ -638,14 +638,14 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
 
 private fun rootValueRes(state: RootStatusState): Int = when (state) {
     RootStatusState.Checking -> R.string.status_checking
-    RootStatusState.Granted -> R.string.root_granted
-    RootStatusState.NotGranted -> R.string.root_not_granted
+    RootStatusState.Granted -> R.string.ipc_connected
+    RootStatusState.NotGranted -> R.string.ipc_disconnected
 }
 
 private fun rootIcon(state: RootStatusState) = when (state) {
-    RootStatusState.Checking -> Icons.Rounded.Security
-    RootStatusState.Granted -> Icons.Rounded.VerifiedUser
-    RootStatusState.NotGranted -> Icons.Rounded.LockPerson
+    RootStatusState.Checking -> Icons.Rounded.Link
+    RootStatusState.Granted -> Icons.Rounded.Link
+    RootStatusState.NotGranted -> Icons.Rounded.LinkOff
 }
 
 private fun rootTone(state: RootStatusState) = when (state) {

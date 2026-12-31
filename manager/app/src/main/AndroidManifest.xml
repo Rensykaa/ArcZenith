@@ -66,11 +66,6 @@
             </intent-filter>
         </service>
 
-        <service
-            android:name=".ui.gamespace.ZXFloatingAppRootService"
-            android:exported="false"
-            tools:ignore="Instantiatable" />
-
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTask" 
@@ -132,15 +127,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="zx.azenith.SET_FPS" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".receiver.PackageInstallReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.PACKAGE_ADDED" />
-                <data android:scheme="package" />
             </intent-filter>
         </receiver>
 
