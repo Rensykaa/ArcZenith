@@ -399,7 +399,19 @@ impl App {
     }
 
     pub(crate) fn rotate_usage(&self) {
-        self.fx.trim_file(&path("usage.log"), 3000, 1500);
+        let file = path("usage.log");
+        let text = sys::read(&file);
+        let lines: Vec<&str> = text.lines().collect();
+        if lines.len() <= 3000 {
+            return;
+        }
+        // keep the "0 #v2" marker, otherwise the next start overwrites the whole history
+        let mut out = String::from(USAGE_HEADER);
+        for l in &lines[lines.len() - 1500..] {
+            out.push_str(l);
+            out.push('\n');
+        }
+        self.fx.replace(&file, &out);
     }
 
     pub(crate) fn maybe_fstrim(&mut self) {

@@ -800,7 +800,7 @@ while :; do
         if [ "$ul_tick" -ge 200 ]; then
             ul_tick=0
             if [ "$(wc -l < "$D/usage.log")" -gt 3000 ]; then
-                tail -n 1500 "$D/usage.log" > "$D/usage.tmp" && mv "$D/usage.tmp" "$D/usage.log"
+                { printf '0 -\n0 #v2\n'; tail -n 1500 "$D/usage.log"; } > "$D/usage.tmp" && mv "$D/usage.tmp" "$D/usage.log"
             fi
         fi
     fi
