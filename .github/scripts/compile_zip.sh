@@ -60,6 +60,9 @@ cp sysdaemon/target/armv7-linux-androideabi/$RUST_PROFILE/azenith-appmonitoring 
 # Modified by: Rensykaa (fork) - stage ramd shell daemon (Phase 1)
 mkdir -p mainfiles/ramd
 cp -r src/ramd/* mainfiles/ramd/
+mkdir -p mainfiles/ramd/bin/arm64-v8a mainfiles/ramd/bin/armeabi-v7a
+cp ramd_rs/target/aarch64-linux-android/$RUST_PROFILE/ram_daemon_rs mainfiles/ramd/bin/arm64-v8a/ || exit 1
+cp ramd_rs/target/armv7-linux-androideabi/$RUST_PROFILE/ram_daemon_rs mainfiles/ramd/bin/armeabi-v7a/ || exit 1
 cp LICENSE mainfiles/ 2>/dev/null
 cp NOTICE.md mainfiles/ 2>/dev/null
 

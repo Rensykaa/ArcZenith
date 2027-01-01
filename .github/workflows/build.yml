@@ -17,6 +17,7 @@ on:
       - "archconfig/**"
       - "archdaemon/**"
       - "sysdaemon/**"
+      - "ramd_rs/**"
       - "mainfiles/**"
       - "version"
       - "version_type"
@@ -229,6 +230,83 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  build-ramd:
+    name: Build RAM Daemon
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Verify Module
+        run: bash .github/scripts/verify.sh
+
+      - name: Determine Build Type
+        id: build_type
+        run: |
+          V_TYPE=$(cat version_type | tr -d '\n\r ')
+          echo "V_TYPE=$V_TYPE" >> $GITHUB_ENV
+          if [ "$V_TYPE" == "experimental" ]; then
+            echo "RUST_PROFILE=debug" >> $GITHUB_ENV
+          else
+            echo "RUST_PROFILE=release" >> $GITHUB_ENV
+          fi
+          echo "Build mode set to: $V_TYPE"
+
+      - name: NDK Setup
+        uses: nttld/setup-ndk@v1.6.0
+        with:
+          ndk-version: r30
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+
+      - name: Cache Cargo (ramd_rs)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            ramd_rs/target
+          key: ${{ runner.os }}-cargo-ramd-${{ hashFiles('ramd_rs/Cargo.lock', 'ramd_rs/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ramd-
+
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk
+          fi
+
+      - name: Compile RAM Daemon
+        working-directory: ./ramd_rs
+        run: |
+          if [ "$V_TYPE" == "experimental" ]; then
+            cargo ndk -t arm64-v8a -t armeabi-v7a build
+          else
+            RUSTFLAGS="-C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--as-needed" \
+              cargo ndk -t arm64-v8a -t armeabi-v7a build --release
+            LLVM_STRIP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+            "$LLVM_STRIP" --strip-all --remove-section=.comment \
+              "target/aarch64-linux-android/release/ram_daemon_rs" \
+              "target/armv7-linux-androideabi/release/ram_daemon_rs"
+          fi
+
+      - name: Upload RAM Daemon Artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: rust-ramd
+          path: |
+            ramd_rs/target/aarch64-linux-android/${{ env.RUST_PROFILE }}/ram_daemon_rs
+            ramd_rs/target/armv7-linux-androideabi/${{ env.RUST_PROFILE }}/ram_daemon_rs
+          retention-days: 1
+          if-no-files-found: error
+
   build-manager:
     name: Build Manager APK
     runs-on: ubuntu-latest
@@ -342,7 +420,7 @@ jobs:
 
   package:
     name: Package Flashable Zip
-    needs: [build-rust, build-sysdaemon, build-manager]
+    needs: [build-rust, build-sysdaemon, build-ramd, build-manager]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -373,6 +451,12 @@ jobs:
         with:
           name: rust-sysdaemon
           path: sysdaemon/target
+
+      - name: Download RAM Daemon
+        uses: actions/download-artifact@v4
+        with:
+          name: rust-ramd
+          path: ramd_rs/target
 
       - name: Download Manager APK
         uses: actions/download-artifact@v4
