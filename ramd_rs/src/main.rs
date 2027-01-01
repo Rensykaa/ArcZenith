@@ -2,6 +2,7 @@
 //! reference and keeps serving stop/info/once/clean/prio/restrict and the other subcommands.
 mod cfg;
 mod fx;
+mod reclaim;
 mod sys;
 
 use cfg::{flag, path, HeatCfg, Tier, Zram, D};
@@ -65,6 +66,7 @@ pub struct App {
     avail: i64,
     psi: i64,
     gaming: String,
+    rc: reclaim::State,
 }
 
 impl App {
@@ -113,6 +115,7 @@ impl App {
             avail: 100,
             psi: 0,
             gaming: String::new(),
+            rc: reclaim::State::default(),
         }
     }
 
@@ -310,6 +313,7 @@ impl App {
         self.swap_refresh();
         self.load_games();
         self.load_az_games();
+        self.startup_reclaim();
         self.fx.log(&format!(
             "daemon start pid={} impl=rust dry={} tier={}GB lv1={}% lv2={}% deep<{}% off={}% games={}",
             std::process::id(), u8::from(self.fx.dry), self.tier.gb, self.lv1, self.lv2, self.deep, self.off,
@@ -317,6 +321,11 @@ impl App {
         ));
 
         let (mut gl_epoch, mut calm) = (sys::now(), 0i64);
+        let mut pr_epoch = gl_epoch;
+        let mut last_kill = 0i64;
+        let mut cd_s = self.tier.cooldown;
+        let (mut l1_epoch, mut l2_hit, mut trim_epoch, mut ul_tick) = (0i64, 0, 0i64, 0);
+        let mut prev_fg: Vec<String> = Vec::new();
         let mut seen = String::new();
 
         while !stopping() {
@@ -335,11 +344,40 @@ impl App {
                 self.swap_refresh();
                 self.zr = Zram::load();
                 self.heat_cfg = HeatCfg::load();
+                self.regret_load();
+            }
+            if self.now - pr_epoch >= 600 {
+                pr_epoch = self.now;
+                self.periodic();
+            }
+            if self.now - trim_epoch >= reclaim::TRIM_GAP {
+                trim_epoch = self.now;
+                self.rc.trimmed.clear();
+                self.rc.compacted.clear();
+            }
+
+            if self.fg_top != prev_fg {
+                self.note_foreground(&prev_fg);
+                prev_fg = self.fg_top.clone();
+                calm = 0;
+                ul_tick += 1;
+                if ul_tick >= 200 {
+                    ul_tick = 0;
+                    self.rotate_usage();
+                }
             }
 
 
-
             let mut lvl = self.level(on);
+            // kill level needs 2 consecutive samples
+            if lvl == 2 && self.avail >= self.deep {
+                l2_hit += 1;
+                if l2_hit < 2 {
+                    lvl = 1;
+                }
+            } else {
+                l2_hit = 0;
+            }
             if self.fx.dry {
                 let state = format!("DRY state lvl={lvl} screen={} fg=[{}]", u8::from(on), self.fg_top.join(" "));
                 if state != seen {
@@ -352,7 +390,21 @@ impl App {
             if lvl >= 1 {
                 int = FAST_INT;
                 calm = 0;
+                if lvl < 3 && self.heat < 2 && self.now - l1_epoch >= 20 {
+                    l1_epoch = self.now;
+                    self.light_pass(lvl);
+                }
+                let mut wait = cd_s;
+                if self.avail < self.deep && wait > 45 {
+                    wait = 45;
+                }
+                if lvl >= 2 && self.now - last_kill >= wait {
+                    let gain = self.kill_pass(lvl, on, cd_s);
+                    last_kill = self.now;
+                    cd_s = if gain < 2 { (cd_s * 2).min(300) } else { self.tier.cooldown };
+                }
             } else {
+                cd_s = self.tier.cooldown;
                 calm += 1;
                 if self.avail >= self.lv1 + 15 && self.psi < 5 {
                     if calm >= 24 {
@@ -367,6 +419,9 @@ impl App {
             }
             if !on && lvl == 0 {
                 int = OFF_INT;
+                if self.gaming.is_empty() && self.heat == 0 {
+                    self.maybe_fstrim();
+                }
             }
             if !stopping() {
                 nap(int);
