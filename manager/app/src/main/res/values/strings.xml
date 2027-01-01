@@ -1204,9 +1204,9 @@
     <string name="sidepanel_tool_standby_charge">Standby Charge</string>
     <string name="sidepanel_tool_memory_cleanup">Memory cleanup</string>
     <string name="sidepanel_tool_dnd">Do Not Disturb</string>
-    <string name="sidepanel_memory_cleaned">Memory cleaned</string>
+    <string name="sidepanel_memory_cleaned">Selesai membersihkan</string>
     <!-- %1$d = freed RAM in megabytes -->
-    <string name="sidepanel_memory_cleaned_freed">Memory cleaned — freed %1$d MB</string>
+    <string name="sidepanel_memory_cleaned_freed">Selesai membersihkan %1$d MB</string>
     <string name="sidepanel_auto_mode_active_toast">Auto Mode is active — tap Auto Mode chip to switch manually</string>
     <string name="sidepanel_nothing_playing">Nothing playing</string>
     <!-- %1$d = count of apps with this feature enabled -->

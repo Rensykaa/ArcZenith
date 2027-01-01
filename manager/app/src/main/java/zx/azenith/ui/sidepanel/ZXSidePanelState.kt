@@ -1143,28 +1143,8 @@ class ZXSidePanelStateHolder {
         val idx = quickTools.indexOfFirst { it.id == toolId }
         if (idx == -1) return
         val tool = quickTools[idx]
-        if (toolId == "cleanup") {
-            if (tool.active) return
-            quickTools[idx] = tool.copy(active = true)
-            showToast("Cleaning memory...", tool.icon)
-            com.topjohnwu.superuser.Shell.cmd("sh /data/adb/modules/AZenith/ramd/ram_daemon.sh clean").submit { result ->
-                val line = result.out.lastOrNull { it.startsWith("RAM avail:") }
-                val m = line?.let { Regex("""RAM avail: (\d+)% -> (\d+)%(?:.*killed (\d+))?(?:.*cleared (\d+))?""").find(it) }
-                val msg = if (m != null) {
-                    val n = m.groupValues[4].takeIf { it.isNotEmpty() && it != "0" } ?: m.groupValues[3]
-                    "Free RAM from ${m.groupValues[1]}% to ${m.groupValues[2]}%" +
-                        if (n.isNotEmpty()) " ($n apps)" else ""
-                } else {
-                    "Memory cleanup failed"
-                }
-                val i = quickTools.indexOfFirst { it.id == "cleanup" }
-                if (i != -1) quickTools[i] = quickTools[i].copy(active = false)
-                showToast(msg, tool.icon)
-            }
-            return
-        }
         when (toolId) {
-            "screenshot" -> {
+            "cleanup", "screenshot" -> {
                 onQuickToolActionRequest?.invoke(toolId, true)
                 return
             }
