@@ -192,16 +192,6 @@
     <string name="compile_speed_profile">Speed Profile</string>
     <string name="compile_speed">Speed (heavy, uses more storage)</string>
     <string name="compile_reset">Reset to default</string>
-    <string name="ram_whitelist">RAM Whitelist</string>
-    <string name="ram_whitelist_desc">Apps RAM Manager never closes</string>
-    <string name="ram_whitelist_note">Applies to RAM Manager only. Games, the foreground app and ArcZenith are already protected.</string>
-    <string name="ram_whitelist_save">Save</string>
-    <string name="ram_whitelist_add">Add</string>
-    <string name="ram_whitelist_add_installed">Add from installed apps</string>
-    <string name="ram_whitelist_hint">Package name</string>
-    <string name="ram_whitelist_search">Search apps</string>
-    <string name="ram_whitelist_empty">No apps added</string>
-    <string name="ram_whitelist_back">Back</string>
     <string name="activity_launcher">Activity Launcher</string>
     <string name="activity_launcher_desc">Open any activity of installed apps</string>
     <string name="activity_launcher_search">Search</string>
