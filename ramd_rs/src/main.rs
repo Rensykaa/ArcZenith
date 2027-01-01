@@ -2,6 +2,7 @@
 //! reference and keeps serving stop/info/once/clean/prio/restrict and the other subcommands.
 mod cfg;
 mod fx;
+mod game;
 mod reclaim;
 mod sys;
 
@@ -67,6 +68,7 @@ pub struct App {
     psi: i64,
     gaming: String,
     rc: reclaim::State,
+    gs: game::State,
 }
 
 impl App {
@@ -116,6 +118,7 @@ impl App {
             psi: 0,
             gaming: String::new(),
             rc: reclaim::State::default(),
+            gs: game::State::default(),
         }
     }
 
@@ -314,6 +317,7 @@ impl App {
         self.load_games();
         self.load_az_games();
         self.startup_reclaim();
+        self.startup_game();
         self.fx.log(&format!(
             "daemon start pid={} impl=rust dry={} tier={}GB lv1={}% lv2={}% deep<{}% off={}% games={}",
             std::process::id(), u8::from(self.fx.dry), self.tier.gb, self.lv1, self.lv2, self.deep, self.off,
@@ -326,6 +330,8 @@ impl App {
         let mut cd_s = self.tier.cooldown;
         let (mut l1_epoch, mut l2_hit, mut trim_epoch, mut ul_tick) = (0i64, 0, 0i64, 0);
         let mut prev_fg: Vec<String> = Vec::new();
+        let (mut g_cand, mut g_miss, mut prot_epoch) = (String::new(), 0, 0i64);
+        let mut pd_last: Option<i64> = None;
         let mut seen = String::new();
 
         while !stopping() {
@@ -356,6 +362,20 @@ impl App {
                 self.rc.compacted.clear();
             }
 
+            // AZenith decision first: profile 1 = game, leaving 1 = game over
+            let pd = if sys::exists(cfg::AZ_PROF) && !flag("no_profile_detect") {
+                match sys::read(cfg::AZ_PROF).split_whitespace().next() {
+                    Some("1") => Some(1),
+                    Some("2" | "3") => Some(0),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if pd != pd_last {
+                g_miss = 0;
+                pd_last = pd;
+            }
             if self.fg_top != prev_fg {
                 self.note_foreground(&prev_fg);
                 prev_fg = self.fg_top.clone();
@@ -367,6 +387,60 @@ impl App {
                 }
             }
 
+            let game_mode = !flag("no_gamemode");
+            // true: keep the current game's protection fresh (every 15 s)
+            let mut keep = false;
+            if pd == Some(1) && game_mode {
+                let top = self.fg_top.iter().find(|n| self.games.contains(*n) || self.az_games.contains(*n)).cloned();
+                if !self.gaming.is_empty() {
+                    keep = true;
+                } else if let Some(pkg) = top {
+                    self.enter_game(&pkg, &mut last_kill);
+                }
+            } else if pd == Some(0) {
+                if !self.gaming.is_empty() {
+                    if self.game_alive(&self.gaming) {
+                        keep = true;
+                    } else {
+                        g_miss += 1;
+                        if g_miss >= 3 {
+                            self.exit_game();
+                            g_miss = 0;
+                        }
+                    }
+                }
+            } else if on && !self.game_pkg.is_empty() && game_mode {
+                g_miss = 0;
+                let pkg = self.game_pkg.clone();
+                if self.gaming != pkg {
+                    if g_cand == pkg {
+                        self.enter_game(&pkg, &mut last_kill);
+                        g_cand.clear();
+                    } else {
+                        g_cand = pkg;
+                    }
+                } else {
+                    keep = true;
+                }
+            } else {
+                g_cand.clear();
+                if !self.gaming.is_empty() {
+                    if game_mode && self.game_alive(&self.gaming) {
+                        g_miss = 0; // still visible behind a floating window / split / PiP
+                        keep = true;
+                    } else {
+                        g_miss += 1;
+                        if g_miss >= 3 {
+                            self.exit_game();
+                            g_miss = 0;
+                        }
+                    }
+                }
+            }
+            if keep && self.now - prot_epoch >= 15 {
+                prot_epoch = self.now;
+                self.oom_protect(&self.gaming);
+            }
 
             let mut lvl = self.level(on);
             // kill level needs 2 consecutive samples
@@ -378,6 +452,7 @@ impl App {
             } else {
                 l2_hit = 0;
             }
+            self.game_tick(lvl);
             if self.fx.dry {
                 let state = format!("DRY state lvl={lvl} screen={} fg=[{}]", u8::from(on), self.fg_top.join(" "));
                 if state != seen {
@@ -429,6 +504,7 @@ impl App {
         }
 
         if sys::read(&self.pidfile).trim() == std::process::id().to_string() {
+            self.shutdown_game();
             let _ = std::fs::remove_file(&self.pidfile);
         }
     }
