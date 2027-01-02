@@ -53,13 +53,17 @@ public final class GestureLockHook extends XposedModule {
 
     @Override
     public void onPackageReady(XposedModuleInterface.PackageReadyParam param) {
-        if (param == null || !"com.android.systemui".equals(param.getPackageName())) {
+        if (param == null || param.getPackageName() == null) {
             return;
         }
         try {
-            hookSystemUi(param.getClassLoader());
+            if ("com.android.systemui".equals(param.getPackageName())) {
+                hookSystemUi(param.getClassLoader());
+            } else {
+                hookLauncherQuickstep(param.getPackageName(), param.getClassLoader());
+            }
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "onPackageReady error in SystemUI", t);
+            log(Log.ERROR, TAG, "onPackageReady error in " + param.getPackageName(), t);
         }
     }
 
@@ -137,6 +141,40 @@ public final class GestureLockHook extends XposedModule {
             }
         }
         log(Log.INFO, TAG, "hooked DisplayPolicy.requestTransientBars (count=" + hooked + ")");
+    }
+
+    private void hookLauncherQuickstep(String pkg, ClassLoader cl) {
+        String[] candidates = new String[] {
+                "com.android.quickstep.OplusBaseTouchInteractionService",
+                "com.android.quickstep.TouchInteractionService"
+        };
+        int totalHooked = 0;
+        for (String clsName : candidates) {
+            Class<?> cls = findClassOrNull(clsName, cl);
+            if (cls == null) {
+                continue;
+            }
+            for (Method m : cls.getDeclaredMethods()) {
+                String name = m.getName();
+                Class<?>[] params = m.getParameterTypes();
+                if ((name.equals("onInputEvent") || name.equals("onInputEventInternal"))
+                        && params.length == 1
+                        && InputEvent.class.isAssignableFrom(params[0])) {
+                    hook(m)
+                            .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                            .intercept(chain -> {
+                                if (isGestureLocked(resolveContext(chain.getThisObject()))) {
+                                    return null;
+                                }
+                                return chain.proceed();
+                            });
+                    totalHooked++;
+                }
+            }
+        }
+        if (totalHooked > 0) {
+            log(Log.INFO, TAG, "hooked Quickstep in " + pkg + " (methods=" + totalHooked + ")");
+        }
     }
 
     private static Class<?> findClassOrNull(String name, ClassLoader cl) {
