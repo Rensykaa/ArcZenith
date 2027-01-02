@@ -1079,8 +1079,8 @@
     <string name="sidepanel_tool_standby_charge">Standby Charge</string>
     <string name="sidepanel_tool_memory_cleanup">Bersihkan memori</string>
     <string name="sidepanel_tool_dnd">Jangan Ganggu</string>
-    <string name="sidepanel_memory_cleaned">Memori dibersihkan</string>
-    <string name="sidepanel_memory_cleaned_freed">Memori dibersihkan — %1$d MB dibebaskan</string>
+    <string name="sidepanel_memory_cleaned">Selesai membersihkan</string>
+    <string name="sidepanel_memory_cleaned_freed">Selesai membersihkan %1$d MB</string>
     <string name="sidepanel_auto_mode_active_toast">Mode Otomatis aktif — ketuk chip Mode Otomatis untuk ganti manual</string>
     <string name="sidepanel_nothing_playing">Tidak ada yang diputar</string>
     <string name="sidepanel_enabled_count">%1$d aktif</string>

@@ -247,6 +247,12 @@ extract "$ZIPFILE" module.banner.jpg "$MODPATH"
 echo "- Extracting ramd..."
 unzip -o "$ZIPFILE" 'ramd/*' -d "$MODPATH" >&2
 [ -d "$MODPATH/ramd" ] && chmod +x "$MODPATH/ramd/"*.sh
+# Rust RAM daemon: keep only this ABI, next to the scripts it reads
+if [ -f "$MODPATH/ramd/bin/$ARCH_TMP/ram_daemon_rs" ]; then
+	cp "$MODPATH/ramd/bin/$ARCH_TMP/ram_daemon_rs" "$MODPATH/ramd/ram_daemon_rs"
+	chmod 755 "$MODPATH/ramd/ram_daemon_rs"
+fi
+rm -rf "$MODPATH/ramd/bin"
 
 # Drop leftover test thresholds (HEAT_HOT <= 30) so heat notif does not spam at normal temps
 HC=/data/local/tmp/vixun/heat.cfg

@@ -103,7 +103,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.topjohnwu.superuser.Shell
-import zx.azenith.ui.component.RamWhitelistDialog
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -177,7 +176,6 @@ fun TweakScreen(
     var showRendererDialog by remember { mutableStateOf(false) }
     val rendererOrigin = rememberDialogOrigin()
     var showRefreshRateDialog by remember { mutableStateOf(false) }
-    var showRamWhitelist by remember { mutableStateOf(false) }
     val refreshRateOrigin = rememberDialogOrigin()
     val sharedScope = LocalSharedTransitionScope.current
     val refreshRateSharedKey = "tweak_refresh_rate_dialog"
@@ -701,17 +699,6 @@ fun TweakScreen(
                                     }
                                 }
                             add {
-                                JumpRow(activeId = jumpPulse, entryId = "tweaks.ram_whitelist") {
-                                    ExpressiveListItem(
-                                        leadingContent = { LeadingIcon(icon = Icons.Rounded.CleaningServices) },
-                                        onClick = { showRamWhitelist = true },
-                                        headlineContent = { Text(stringResource(R.string.ram_whitelist)) },
-                                        supportingContent = { Text(stringResource(R.string.ram_whitelist_desc)) },
-                                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                                        focusKey = "tweaks.ram_whitelist",
-                                        focusIndex = 4
-                                    )
-                                }
                             }
                             add {
                                 ExpressiveListItem(
@@ -1180,7 +1167,6 @@ fun TweakScreen(
     }
 
     RootAppDialog {
-        RamWhitelistDialog(visible = showRamWhitelist, onDismiss = { showRamWhitelist = false })
         RefreshRatePickerDialog(
             show = showRefreshRateDialog,
             onDismiss = { showRefreshRateDialog = false },
