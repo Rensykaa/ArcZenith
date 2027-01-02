@@ -72,17 +72,9 @@ STATE=$(getprop sys.azenith.state)
 # Dump and save refresh rates id
 "$BIN_SVC" --get_rr_modes
 
-# Start RAM daemon (shell) before the exec'd daemons replace this shell
-# $D/rust_ramd_mode: dry = sh runs and Rust only watches, on = Rust replaces sh, absent = sh
-if [ -f "$MODDIR/ramd/ram_daemon.sh" ] && [ "$(getprop persist.sys.azenithconf.ramd)" = "1" ]; then
-    _rs="$MODDIR/ramd/ram_daemon_rs"
-    _mode=$(cat /data/local/tmp/vixun/rust_ramd_mode 2>/dev/null)
-    if [ "$_mode" = "on" ] && [ -x "$_rs" ]; then
-        "$_rs" >/dev/null 2>&1 &
-    else
-        sh "$MODDIR/ramd/ram_daemon.sh" >/dev/null 2>&1 &
-        [ "$_mode" = "dry" ] && [ -x "$_rs" ] && "$_rs" --dry >/dev/null 2>&1 &
-    fi
+# Start RAM daemon before the exec'd daemons replace this shell
+if [ -x "$MODDIR/ramd/ram_daemon_rs" ] && [ "$(getprop persist.sys.azenithconf.ramd)" = "1" ]; then
+    "$MODDIR/ramd/ram_daemon_rs" >/dev/null 2>&1 &
 fi
 
 # Transsion toggles: tweaks apply now, debloat schedules its own one-shot run
