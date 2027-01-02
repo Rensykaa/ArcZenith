@@ -293,6 +293,18 @@ public final class ScreenRecMain {
     }
 
     private static AudioRecord createInternalAudioRecord(Context shellCtx) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            AudioRecord rec = createInternalAudioRecord(shellCtx, true);
+            if (rec != null) {
+                return rec;
+            }
+            System.err.println("ScreenRecMain: retrying internal audio policy without USAGE_VOICE_COMMUNICATION");
+        }
+        return createInternalAudioRecord(shellCtx, false);
+    }
+
+    private static AudioRecord createInternalAudioRecord(Context shellCtx, boolean includeVoiceComm) {
+        Object policy = null;
         try {
             Class<?> ruleClass = Class.forName("android.media.audiopolicy.AudioMixingRule");
             Class<?> ruleBuilderClass = Class.forName("android.media.audiopolicy.AudioMixingRule$Builder");
@@ -314,12 +326,24 @@ public final class ScreenRecMain {
                     AudioAttributes.USAGE_GAME,
                     AudioAttributes.USAGE_UNKNOWN,
                     AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
-                    AudioAttributes.USAGE_ASSISTANT,
-                    AudioAttributes.USAGE_VOICE_COMMUNICATION
+                    AudioAttributes.USAGE_ASSISTANT
             };
             for (int usage : usages) {
                 AudioAttributes attrs = new AudioAttributes.Builder().setUsage(usage).build();
                 addMixRule.invoke(ruleBuilder, matchAttrUsage, attrs);
+            }
+            // Capturing USAGE_VOICE_COMMUNICATION requires CAPTURE_VOICE_COMMUNICATION_OUTPUT,
+            // which is only granted to com.android.shell starting in Android 14 (API 34).
+            if (includeVoiceComm && Build.VERSION.SDK_INT >= 34) {
+                AudioAttributes voiceAttrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .build();
+                addMixRule.invoke(ruleBuilder, matchAttrUsage, voiceAttrs);
+                try {
+                    Method allowVoice = ruleBuilderClass.getMethod("voiceCommunicationCaptureAllowed", boolean.class);
+                    allowVoice.invoke(ruleBuilder, true);
+                } catch (Throwable ignored) {
+                }
             }
             Object mixingRule = ruleBuilderClass.getMethod("build").invoke(ruleBuilder);
 
@@ -339,27 +363,34 @@ public final class ScreenRecMain {
             Constructor<?> policyBuilderCtor = policyBuilderClass.getConstructor(Context.class);
             Object policyBuilder = policyBuilderCtor.newInstance(shellCtx);
             policyBuilderClass.getMethod("addMix", mixClass).invoke(policyBuilder, audioMix);
-            Object policy = policyBuilderClass.getMethod("build").invoke(policyBuilder);
+            policy = policyBuilderClass.getMethod("build").invoke(policyBuilder);
 
             Method registerStatic = AudioManager.class.getDeclaredMethod("registerAudioPolicyStatic", policyClass);
             registerStatic.setAccessible(true);
             int regStatus = (Integer) registerStatic.invoke(null, policy);
             if (regStatus != 0) {
-                System.err.println("ScreenRecMain: registerAudioPolicyStatic failed status=" + regStatus);
+                System.err.println("ScreenRecMain: registerAudioPolicyStatic failed status=" + regStatus
+                        + " voiceComm=" + includeVoiceComm);
                 return null;
             }
-
-            activeAudioPolicy = policy;
 
             Method createSink = policyClass.getMethod("createAudioRecordSink", mixClass);
             AudioRecord record = (AudioRecord) createSink.invoke(policy, audioMix);
             if (record == null || record.getState() != AudioRecord.STATE_INITIALIZED) {
                 System.err.println("ScreenRecMain: createAudioRecordSink not initialized");
+                if (record != null) {
+                    try { record.release(); } catch (Throwable ignored) {}
+                }
+                unregisterAudioPolicyQuietly(null, policy);
                 return null;
             }
+            activeAudioPolicy = policy;
             return record;
         } catch (Throwable t) {
             System.err.println("ScreenRecMain: internal audio setup failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            if (policy != null && activeAudioPolicy == null) {
+                unregisterAudioPolicyQuietly(null, policy);
+            }
             return null;
         }
     }
@@ -594,6 +625,44 @@ public final class ScreenRecMain {
         activeAudioThread = mixReader;
     }
 
+    private static class ShellContextBase extends ContextWrapper {
+        ShellContextBase(Context base) {
+            super(base);
+        }
+
+        @Override
+        public String getPackageName() {
+            return "com.android.shell";
+        }
+
+        @Override
+        public String getOpPackageName() {
+            return "com.android.shell";
+        }
+
+        @Override
+        public Context getApplicationContext() {
+            return this;
+        }
+    }
+
+    /**
+     * Separate API 31+ subclass so Android 10–11 (API 29–30) never attempts to
+     * resolve android.content.AttributionSource when loading ShellContextBase.
+     */
+    private static final class ShellContextApi31 extends ShellContextBase {
+        ShellContextApi31(Context base) {
+            super(base);
+        }
+
+        @Override
+        public AttributionSource getAttributionSource() {
+            return new AttributionSource.Builder(Process.myUid())
+                    .setPackageName("com.android.shell")
+                    .build();
+        }
+    }
+
     private static Context createShellContext() {
         if (cachedShellContext != null) {
             return cachedShellContext;
@@ -627,29 +696,9 @@ public final class ScreenRecMain {
                 System.err.println("ScreenRecMain: fillAppInfo failed: " + t.getMessage());
             }
 
-            Context shellCtx = new ContextWrapper(sysCtx) {
-                @Override
-                public String getPackageName() {
-                    return "com.android.shell";
-                }
-
-                @Override
-                public String getOpPackageName() {
-                    return "com.android.shell";
-                }
-
-                @Override
-                public AttributionSource getAttributionSource() {
-                    return new AttributionSource.Builder(Process.myUid())
-                            .setPackageName("com.android.shell")
-                            .build();
-                }
-
-                @Override
-                public Context getApplicationContext() {
-                    return this;
-                }
-            };
+            Context shellCtx = (Build.VERSION.SDK_INT >= 31)
+                    ? new ShellContextApi31(sysCtx)
+                    : new ShellContextBase(sysCtx);
 
             try {
                 Application app = Instrumentation.newApplication(Application.class, shellCtx);
@@ -747,13 +796,18 @@ public final class ScreenRecMain {
             Method createDisplay = sc.getDeclaredMethod("createDisplay", String.class, boolean.class);
             createDisplay.setAccessible(true);
 
-            IBinder token;
+            IBinder token = null;
             try {
                 token = (IBinder) createDisplay.invoke(null, "azenith-screenrec", true);
-            } catch (Throwable secureErr) {
+            } catch (Throwable ignored) {
+            }
+            if (token == null) {
+                // On Android <= 13 under uid 2000 (shell), SurfaceFlinger may reject
+                // secure=true by returning null instead of throwing.
                 token = (IBinder) createDisplay.invoke(null, "azenith-screenrec", false);
             }
             if (token == null) {
+                System.err.println("ScreenRecMain: SurfaceControl.createDisplay returned null (secure & non-secure)");
                 return false;
             }
             activeSurfaceControlToken = token;
