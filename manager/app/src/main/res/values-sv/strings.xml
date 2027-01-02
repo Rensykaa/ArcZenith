@@ -1430,9 +1430,9 @@
     <string name="ipc_service">IPC-brygga</string>
     <string name="ipc_connected">Ansluten</string>
     <string name="ipc_disconnected">Frånkopplad</string>
-    <string name="str_connect_daemon_title">Anslut till AZenith-daemon</string>
+    <string name="str_connect_daemon_title">Anslut till ArcZenith-daemon</string>
     <string name="str_daemon_connected">Daemon ansluten via AIDL. Allt klart!</string>
-    <string name="str_daemon_not_found">AZenith-daemon hittades inte. Installera modulen och starta om först.</string>
+    <string name="str_daemon_not_found">ArcZenith-daemon hittades inte. Installera modulen och starta om först.</string>
     <string name="status_connecting_daemon">Ansluter till daemon...</string>
     <string name="status_daemon_unavailable">Daemon är otillgänglig</string>
 </resources>

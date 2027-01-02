@@ -542,6 +542,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             }
             "gs_rec_floating_indicator" -> panelState.screenRecFloatingIndicator =
                 prefs.getBoolean("gs_rec_floating_indicator", true)
+            zx.azenith.ui.subscreens.PREF_EXP_GESTURE_LOCK_ENABLED -> {
+                refreshGestureLockFeatureEnabled()
+            }
             ZXSidePanelConfigStore.PREF_ACTIVE_WIDGETS,
             ZXSidePanelConfigStore.PREF_LIBRARY_WIDGETS -> {
                 serviceScope.launch(Dispatchers.Main) {
@@ -597,6 +600,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
         sideSetting = prefs.getString("gamespace_sidepanel_side", "left") ?: "left"
         barLengthPref = snapSidePanelLength(prefs.getInt("gamespace_sidepanel_length", 50))
+        refreshGestureLockFeatureEnabled()
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -731,6 +735,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 val label = intent?.getStringExtra(EXTRA_APP_LABEL)
                 sideSetting = prefs.getString("gamespace_sidepanel_side", "left") ?: "left"
                 barLengthPref = snapSidePanelLength(prefs.getInt("gamespace_sidepanel_length", 50))
+                refreshGestureLockFeatureEnabled()
 
                 if (pkg != null) {
                     registerAppOpenedFromAzenith(pkg)
@@ -855,11 +860,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         monitorJob?.cancel()
         telemetryJob?.cancel()
         windowTransitionJob?.cancel()
-        if (panelState.antiInterference.any { it.id == "gesture_lock" && it.active }) {
-            CoroutineScope(Dispatchers.IO).launch {
-                AZenithIpcClient.setGestureLock(false)
-            }
-        }
+        gestureLockApplyJob?.cancel()
         if (panelState.isScreenRecording) {
             stopScreenRecording(showToast = false)
         }
@@ -1372,16 +1373,13 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             isHandlePressed = false
                             if (ev.actionMasked == MotionEvent.ACTION_UP && gestureMode == 0) {
-                                val dxAbs = abs(ev.rawX - downRawX)
                                 val dxInward = if (sideSetting == "left") {
                                     ev.rawX - downRawX
                                 } else {
                                     downRawX - ev.rawX
                                 }
                                 val dy = abs(ev.rawY - downRawY)
-                                val isBubbleTap = panelState.isGestureLockActive &&
-                                    dxAbs < 12f * dm.density && dy < 12f * dm.density
-                                if (isBubbleTap || (dxInward >= 8f * dm.density && dxInward >= dy * 0.6f)) {
+                                if (dxInward >= 8f * dm.density && dxInward >= dy * 0.6f) {
                                     gestureMode = 0
                                     expandPanel()
                                     return true
@@ -1976,11 +1974,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         isHandleVisible = false
         isPanelExpanded = false
         isWindowFullScreen = false
-        if (panelState.antiInterference.any { it.id == "gesture_lock" && it.active }) {
-            CoroutineScope(Dispatchers.IO).launch {
-                AZenithIpcClient.setGestureLock(false)
-            }
-        }
+        resetGestureLockIfActive()
         if (panelState.isScreenRecording) {
             stopScreenRecording(showToast = false)
         }
@@ -2170,6 +2164,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
     private fun expandPanel() {
         if (isPanelExpanded) return
+        refreshGestureLockFeatureEnabled()
         syncInitialAudioAndBrightness()
         panelState.blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             windowManager?.isCrossWindowBlurEnabled == true
@@ -2268,7 +2263,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     private fun createHandleLayoutParams(isLeft: Boolean, yPx: Int): WindowManager.LayoutParams {
         val density = resources.displayMetrics.density
         val barHeightDp = computeHandleBarHeightDp()
-        val targetWidth = ((panelState.panelBarThickness + 34).coerceAtLeast(40) * density).roundToInt()
+        val targetWidth = ((panelState.panelBarThickness + 26).coerceAtLeast(32) * density).roundToInt()
         val targetHeight = ((barHeightDp + 32f) * density).roundToInt()
 
         return WindowManager.LayoutParams(
@@ -2700,6 +2695,50 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
     private var volumeReceiver: BroadcastReceiver? = null
     private var brightnessObserver: ContentObserver? = null
+    private var gestureLockObserver: ContentObserver? = null
+    private var gestureLockApplyJob: Job? = null
+    private val gestureLockIpcLock = Any()
+
+    private fun refreshGestureLockFeatureEnabled() {
+        val enabled = zx.azenith.ui.subscreens.isGestureHookInstalled(this) &&
+            prefs.getBoolean(zx.azenith.ui.subscreens.PREF_EXP_GESTURE_LOCK_ENABLED, false)
+        val wasEnabled = panelState.isGestureLockFeatureEnabled
+        panelState.isGestureLockFeatureEnabled = enabled
+        if (!enabled && (wasEnabled || panelState.antiInterference.any { it.id == "gesture_lock" && it.active })) {
+            resetGestureLockIfActive()
+        }
+    }
+
+    private fun readSystemGestureLockOn(): Boolean {
+        val globalOn = runCatching {
+            Settings.Global.getInt(contentResolver, "zx_gaming_gesture_lock", 0) == 1
+        }.getOrDefault(false)
+        if (globalOn) return true
+        return runCatching {
+            Settings.Secure.getInt(contentResolver, "zx_gaming_gesture_lock", 0) == 1
+        }.getOrDefault(false)
+    }
+
+    private fun resetGestureLockIfActive() {
+        val isActiveUi = panelState.antiInterference.any { it.id == "gesture_lock" && it.active }
+        val wasSelf = gestureLockAppliedBySelf
+        desiredGestureLockState = false
+        gestureLockAppliedBySelf = false
+        if (isActiveUi) {
+            panelState.setAntiInterferenceActive("gesture_lock", false)
+        }
+        if (!isActiveUi && !wasSelf) return
+        lastSelfGestureLockWriteMs = android.os.SystemClock.uptimeMillis()
+        gestureLockApplyJob?.cancel()
+        gestureLockApplyJob = null
+        Thread {
+            synchronized(gestureLockIpcLock) {
+                if (!desiredGestureLockState) {
+                    AZenithIpcClient.setGestureLock(false)
+                }
+            }
+        }.start()
+    }
 
     private fun registerHardwareSyncObservers() {
         if (volumeReceiver == null) {
@@ -2721,12 +2760,16 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                             if (android.os.SystemClock.uptimeMillis() - lastSelfDndWriteMs < 1500L) return
                             panelState.syncSystemDndState(readSystemDndOn())
                         }
+                        Intent.ACTION_SCREEN_OFF -> {
+                            resetGestureLockIfActive()
+                        }
                     }
                 }
             }
             val filter = IntentFilter().apply {
                 addAction("android.media.VOLUME_CHANGED_ACTION")
                 addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+                addAction(Intent.ACTION_SCREEN_OFF)
             }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -2757,6 +2800,33 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 )
             }
         }
+
+        if (gestureLockObserver == null) {
+            gestureLockObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    super.onChange(selfChange)
+                    if (android.os.SystemClock.uptimeMillis() - lastSelfGestureLockWriteMs < 350L) return
+                    val actual = readSystemGestureLockOn()
+                    desiredGestureLockState = actual
+                    gestureLockAppliedBySelf = actual
+                    panelState.setAntiInterferenceActive("gesture_lock", actual)
+                }
+            }
+            runCatching {
+                contentResolver.registerContentObserver(
+                    Settings.Global.getUriFor("zx_gaming_gesture_lock"),
+                    false,
+                    gestureLockObserver!!
+                )
+            }
+            runCatching {
+                contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor("zx_gaming_gesture_lock"),
+                    false,
+                    gestureLockObserver!!
+                )
+            }
+        }
     }
 
     private fun unregisterHardwareSyncObservers() {
@@ -2767,6 +2837,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         brightnessObserver?.let {
             runCatching { contentResolver.unregisterContentObserver(it) }
             brightnessObserver = null
+        }
+        gestureLockObserver?.let {
+            runCatching { contentResolver.unregisterContentObserver(it) }
+            gestureLockObserver = null
         }
     }
 
@@ -3133,6 +3207,12 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     private var lastSelfVolumeWriteMs: Long = 0L
     @Volatile
     private var lastSelfDndWriteMs: Long = 0L
+    @Volatile
+    private var lastSelfGestureLockWriteMs: Long = 0L
+    @Volatile
+    private var gestureLockAppliedBySelf: Boolean = false
+    @Volatile
+    private var desiredGestureLockState: Boolean = false
 
     private fun readSystemDndOn(): Boolean {
         return runCatching {
@@ -3204,6 +3284,10 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             panelState.muted = curVol == 0
         }
         panelState.syncSystemDndState(readSystemDndOn())
+        val gestureLockOn = readSystemGestureLockOn()
+        desiredGestureLockState = gestureLockOn
+        gestureLockAppliedBySelf = gestureLockOn
+        panelState.setAntiInterferenceActive("gesture_lock", gestureLockOn)
     }
 
     private var brightnessApplyJob: Job? = null
@@ -3423,11 +3507,26 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 }
             }
             "gesture_lock" -> {
-                serviceScope.launch(Dispatchers.IO) {
-                    val ok = AZenithIpcClient.setGestureLock(active)
-                    if (!ok && active) {
+                desiredGestureLockState = active
+                lastSelfGestureLockWriteMs = android.os.SystemClock.uptimeMillis()
+                gestureLockApplyJob?.cancel()
+                gestureLockApplyJob = serviceScope.launch(Dispatchers.IO) {
+                    val (target, ok) = synchronized(gestureLockIpcLock) {
+                        val currentTarget = desiredGestureLockState
+                        currentTarget to AZenithIpcClient.setGestureLock(currentTarget)
+                    }
+                    if (ok) {
+                        gestureLockAppliedBySelf = target
+                    } else if (desiredGestureLockState == target) {
+                        val actual = readSystemGestureLockOn()
+                        desiredGestureLockState = actual
+                        gestureLockAppliedBySelf = actual
                         withContext(Dispatchers.Main) {
-                            panelState.setAntiInterferenceActive("gesture_lock", false)
+                            panelState.setAntiInterferenceActive("gesture_lock", actual)
+                            panelState.showToast(
+                                getString(R.string.sidepanel_toast_gesture_lock_failed),
+                                "warning"
+                            )
                         }
                     }
                 }
@@ -3520,6 +3619,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     private fun restoreSystemOverrides() {
         displayFilterJob?.cancel()
         displayFilterJob = null
+        resetGestureLockIfActive()
 
         val brightnessModeToRestore = savedBrightnessMode
         savedBrightnessMode = null
@@ -3644,8 +3744,6 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                     val standbySupported = standbyPath.isNotEmpty() &&
                         !standbyPath.equals("UNSUPPORTED", ignoreCase = true) &&
                         !standbyPath.equals("NEED_SETUP", ignoreCase = true)
-                    val gestureLockFeatureOn = zx.azenith.ui.subscreens.isGestureHookInstalled(this@ZXSidePanelService) &&
-                        prefs.getBoolean(zx.azenith.ui.subscreens.PREF_EXP_GESTURE_LOCK_ENABLED, false)
                     val bypassActive = if (daemonIpcUp) {
                         AZenithIpcClient.bypassActive.value ?: cfg.standbyChg
                     } else {
@@ -3862,7 +3960,6 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         panelState.isAutoMode = resolvedAuto
                         panelState.isLiteMode = liteEnabled
                         panelState.isStandbySupported = standbySupported
-                        panelState.isGestureLockFeatureEnabled = gestureLockFeatureOn
                         panelState.isBypassChargingActive = bypassActive
                         panelState.setQuickToolActive("bypass_charging", bypassActive)
                         panelState.setQuickToolActive("record", panelState.isScreenRecording)

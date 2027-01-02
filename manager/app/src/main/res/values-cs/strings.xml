@@ -1443,9 +1443,9 @@
     <string name="ipc_service">IPC most</string>
     <string name="ipc_connected">Připojeno</string>
     <string name="ipc_disconnected">Odpojeno</string>
-    <string name="str_connect_daemon_title">Připojit k démonu AZenith</string>
+    <string name="str_connect_daemon_title">Připojit k démonu ArcZenith</string>
     <string name="str_daemon_connected">Démon připojen přes AIDL. Vše je připraveno!</string>
-    <string name="str_daemon_not_found">Démon AZenith nebyl nalezen. Nejprve nainstalujte modul a restartujte zařízení.</string>
+    <string name="str_daemon_not_found">Démon ArcZenith nebyl nalezen. Nejprve nainstalujte modul a restartujte zařízení.</string>
     <string name="status_connecting_daemon">Připojování k démonu...</string>
     <string name="status_daemon_unavailable">Démon není dostupný</string>
 </resources>

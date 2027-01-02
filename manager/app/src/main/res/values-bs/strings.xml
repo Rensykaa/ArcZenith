@@ -1437,9 +1437,9 @@
     <string name="ipc_service">IPC most</string>
     <string name="ipc_connected">Povezano</string>
     <string name="ipc_disconnected">Prekinuto</string>
-    <string name="str_connect_daemon_title">Poveži se sa AZenith demonom</string>
+    <string name="str_connect_daemon_title">Poveži se sa ArcZenith demonom</string>
     <string name="str_daemon_connected">Demon povezan putem AIDL-a. Sve je spremno!</string>
-    <string name="str_daemon_not_found">AZenith demon nije pronađen. Prvo instalirajte modul i ponovo pokrenite uređaj.</string>
+    <string name="str_daemon_not_found">ArcZenith demon nije pronađen. Prvo instalirajte modul i ponovo pokrenite uređaj.</string>
     <string name="status_connecting_daemon">Povezivanje sa demonom...</string>
     <string name="status_daemon_unavailable">Demon nije dostupan</string>
 </resources>

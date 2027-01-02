@@ -1442,9 +1442,9 @@
     <string name="ipc_service">Most IPC</string>
     <string name="ipc_connected">Povezano</string>
     <string name="ipc_disconnected">Prekinjeno</string>
-    <string name="str_connect_daemon_title">Poveži z demonom AZenith</string>
+    <string name="str_connect_daemon_title">Poveži z demonom ArcZenith</string>
     <string name="str_daemon_connected">Demon povezan prek AIDL. Vse je pripravljeno!</string>
-    <string name="str_daemon_not_found">Demona AZenith ni bilo mogoče najti. Najprej namestite modul in znova zaženite napravo.</string>
+    <string name="str_daemon_not_found">Demona ArcZenith ni bilo mogoče najti. Najprej namestite modul in znova zaženite napravo.</string>
     <string name="status_connecting_daemon">Povezovanje z demonom...</string>
     <string name="status_daemon_unavailable">Demon ni na voljo</string>
 </resources>

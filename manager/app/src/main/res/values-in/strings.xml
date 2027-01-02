@@ -108,6 +108,11 @@
     <string name="err_invalid_backup">File cadangan tidak valid atau rusak (.zx)</string>
     <string name="experimental_empty_desc">Fitur eksperimental akan muncul di sini saat siap diuji.</string>
     <string name="experimental_empty_title">Belum ada eksperimen</string>
+    <string name="experimental_gesture_lock_title">Kunci Gestur di Sidepanel</string>
+    <string name="experimental_gesture_lock_summary_active">Hook aktif (%1$s). Menampilkan tombol Kunci Gestur di Sidepanel.</string>
+    <string name="experimental_gesture_lock_summary_inactive">Hook belum aktif. Aktifkan ArcZenith Gesture di Vector/LSPosed (API 101+) untuk System Framework, System UI, dan System Launcher, lalu reboot.</string>
+    <string name="experimental_gesture_lock_scope_sysfw">System Framework</string>
+    <string name="experimental_gesture_lock_scope_sysui">System UI</string>
     <string name="experimental_menu_desc">Coba fitur pratinjau yang masih dalam pengembangan</string>
     <string name="fingerprint">Sidik jari</string>
     <string name="fps_telemetry_section_thermal_power">Suhu &amp; Daya</string>
@@ -272,9 +277,9 @@
     <string name="ipc_service">Jembatan IPC</string>
     <string name="ipc_connected">Terhubung</string>
     <string name="ipc_disconnected">Terputus</string>
-    <string name="str_connect_daemon_title">Hubungkan ke Daemon AZenith</string>
+    <string name="str_connect_daemon_title">Hubungkan ke Daemon ArcZenith</string>
     <string name="str_daemon_connected">Daemon terhubung lewat AIDL. Siap dipakai!</string>
-    <string name="str_daemon_not_found">Daemon AZenith tidak ditemukan. Pasang modul dan reboot dulu.</string>
+    <string name="str_daemon_not_found">Daemon ArcZenith tidak ditemukan. Pasang modul dan reboot dulu.</string>
     <string name="root_granted">Diperoleh</string>
     <string name="root_not_granted">Tidak diperoleh</string>
     <string name="RefreshRatePicker_Select">Pilih refresh rate</string>
@@ -1079,6 +1084,8 @@
     <string name="sidepanel_tool_standby_charge">Standby Charge</string>
     <string name="sidepanel_tool_memory_cleanup">Bersihkan memori</string>
     <string name="sidepanel_tool_dnd">Jangan Ganggu</string>
+    <string name="sidepanel_tool_lock_gesture">Kunci Gestur</string>
+    <string name="sidepanel_toast_gesture_lock_failed">Gagal mengubah Kunci Gestur</string>
     <string name="sidepanel_memory_cleaned">Selesai membersihkan</string>
     <string name="sidepanel_memory_cleaned_freed">Selesai membersihkan %1$d MB</string>
     <string name="sidepanel_auto_mode_active_toast">Mode Otomatis aktif — ketuk chip Mode Otomatis untuk ganti manual</string>

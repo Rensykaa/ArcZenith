@@ -1430,9 +1430,9 @@
     <string name="ipc_service">IPC көпүрөсү</string>
     <string name="ipc_connected">Туташкан</string>
     <string name="ipc_disconnected">Ажыратылган</string>
-    <string name="str_connect_daemon_title">AZenith демонуна туташуу</string>
+    <string name="str_connect_daemon_title">ArcZenith демонуна туташуу</string>
     <string name="str_daemon_connected">Демон AIDL аркылуу туташты. Баары даяр!</string>
-    <string name="str_daemon_not_found">AZenith демону табылган жок. Адегенде модулду орнотуп, кайра жүктөңүз.</string>
+    <string name="str_daemon_not_found">ArcZenith демону табылган жок. Адегенде модулду орнотуп, кайра жүктөңүз.</string>
     <string name="status_connecting_daemon">Демонго туташууда...</string>
     <string name="status_daemon_unavailable">Демон жеткиликтүү эмес</string>
 </resources>

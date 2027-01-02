@@ -1442,9 +1442,9 @@
     <string name="ipc_service">Мост IPC</string>
     <string name="ipc_connected">Подключено</string>
     <string name="ipc_disconnected">Отключено</string>
-    <string name="str_connect_daemon_title">Подключение к демону AZenith</string>
+    <string name="str_connect_daemon_title">Подключение к демону ArcZenith</string>
     <string name="str_daemon_connected">Демон подключён через AIDL. Всё готово!</string>
-    <string name="str_daemon_not_found">Демон AZenith не найден. Сначала установите модуль и перезагрузите устройство.</string>
+    <string name="str_daemon_not_found">Демон ArcZenith не найден. Сначала установите модуль и перезагрузите устройство.</string>
     <string name="status_connecting_daemon">Подключение к демону...</string>
     <string name="status_daemon_unavailable">Демон недоступен</string>
 </resources>

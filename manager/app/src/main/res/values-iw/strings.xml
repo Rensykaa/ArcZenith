@@ -1442,9 +1442,9 @@
     <string name="ipc_service">גשר IPC</string>
     <string name="ipc_connected">מחובר</string>
     <string name="ipc_disconnected">מנותק</string>
-    <string name="str_connect_daemon_title">התחבר ל-AZenith Daemon</string>
+    <string name="str_connect_daemon_title">התחבר ל-ArcZenith Daemon</string>
     <string name="str_daemon_connected">השירות מחובר דרך AIDL. הכל מוכן!</string>
-    <string name="str_daemon_not_found">שירות AZenith לא נמצא. התקן תחילה את המודול והפעל מחדש.</string>
+    <string name="str_daemon_not_found">שירות ArcZenith לא נמצא. התקן תחילה את המודול והפעל מחדש.</string>
     <string name="status_connecting_daemon">מתחבר לשירות...</string>
     <string name="status_daemon_unavailable">השירות אינו זמין</string>
 </resources>

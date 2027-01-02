@@ -1424,9 +1424,9 @@
     <string name="ipc_service">Jambatan IPC</string>
     <string name="ipc_connected">Disambungkan</string>
     <string name="ipc_disconnected">Terputus</string>
-    <string name="str_connect_daemon_title">Sambung ke Daemon AZenith</string>
+    <string name="str_connect_daemon_title">Sambung ke Daemon ArcZenith</string>
     <string name="str_daemon_connected">Daemon disambungkan melalui AIDL. Semua sedia!</string>
-    <string name="str_daemon_not_found">Daemon AZenith tidak ditemui. Pasang modul dan mulakan semula dahulu.</string>
+    <string name="str_daemon_not_found">Daemon ArcZenith tidak ditemui. Pasang modul dan mulakan semula dahulu.</string>
     <string name="status_connecting_daemon">Menyambung ke daemon...</string>
     <string name="status_daemon_unavailable">Daemon tidak tersedia</string>
 </resources>

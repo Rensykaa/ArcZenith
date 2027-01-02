@@ -1430,9 +1430,9 @@
     <string name="ipc_service">Ponte IPC</string>
     <string name="ipc_connected">Connesso</string>
     <string name="ipc_disconnected">Disconnesso</string>
-    <string name="str_connect_daemon_title">Connetti al daemon AZenith</string>
+    <string name="str_connect_daemon_title">Connetti al daemon ArcZenith</string>
     <string name="str_daemon_connected">Daemon connesso tramite AIDL. Tutto pronto!</string>
-    <string name="str_daemon_not_found">Daemon AZenith non trovato. Installa prima il modulo e riavvia.</string>
+    <string name="str_daemon_not_found">Daemon ArcZenith non trovato. Installa prima il modulo e riavvia.</string>
     <string name="status_connecting_daemon">Connessione al daemon...</string>
     <string name="status_daemon_unavailable">Daemon non disponibile</string>
 </resources>
