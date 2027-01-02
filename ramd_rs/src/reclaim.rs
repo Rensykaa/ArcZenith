@@ -25,10 +25,10 @@ pub struct State {
 }
 
 pub struct Cand {
-    pid: u32,
+    pub(crate) pid: u32,
     name: String,
-    pkg: String,
-    rss: i64,
+    pub(crate) pkg: String,
+    pub(crate) rss: i64,
 }
 
 impl App {
@@ -160,7 +160,7 @@ impl App {
             || (!deep && self.rc.regretted.contains(p))
     }
 
-    fn build_cands(&self, min_adj: i64, deep: bool) -> Vec<Cand> {
+    pub(crate) fn build_cands(&self, min_adj: i64, deep: bool) -> Vec<Cand> {
         let game_safe = !flag("no_game_safe");
         sys::pids()
             .into_iter()
@@ -362,7 +362,7 @@ impl App {
         self.avail - av
     }
 
-    fn regret_note_kill(&mut self, pkg: &str) {
+    pub(crate) fn regret_note_kill(&mut self, pkg: &str) {
         if flag("no_regret") {
             return;
         }
@@ -370,6 +370,10 @@ impl App {
             self.rc.killed_at.clear();
         }
         self.rc.killed_at.insert(pkg.to_string(), self.now);
+    }
+
+    pub(crate) fn is_regretted(&self, pkg: &str) -> bool {
+        self.rc.regretted.contains(pkg)
     }
 
     fn regret_check(&mut self, pkg: &str) {

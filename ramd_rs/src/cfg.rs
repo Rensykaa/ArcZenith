@@ -75,7 +75,7 @@ impl Tier {
 }
 
 /// Reads `KEY=number` lines, accepting values inside [lo, hi].
-fn cfg_value(file: &str, key: &str, lo: i64, hi: i64, default: i64) -> i64 {
+pub fn cfg_value(file: &str, key: &str, lo: i64, hi: i64, default: i64) -> i64 {
     file.lines()
         .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
         .and_then(|v| v.trim().parse::<i64>().ok())

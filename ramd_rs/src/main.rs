@@ -3,6 +3,7 @@
 mod cfg;
 mod fx;
 mod game;
+mod idle;
 mod reclaim;
 mod sys;
 
@@ -69,6 +70,7 @@ pub struct App {
     gaming: String,
     rc: reclaim::State,
     gs: game::State,
+    idle: idle::State,
 }
 
 impl App {
@@ -119,6 +121,7 @@ impl App {
             gaming: String::new(),
             rc: reclaim::State::default(),
             gs: game::State::default(),
+            idle: idle::State::default(),
         }
     }
 
@@ -316,6 +319,7 @@ impl App {
         self.load_az_games();
         self.startup_reclaim();
         self.startup_game();
+        self.startup_idle();
         self.fx.log(&format!(
             "daemon start pid={} impl=rust dry={} tier={}GB lv1={}% lv2={}% deep<{}% off={}% games={}",
             std::process::id(), u8::from(self.fx.dry), self.tier.gb, self.lv1, self.lv2, self.deep, self.off,
@@ -341,6 +345,7 @@ impl App {
                 self.fg_scan();
             }
             let on = !self.fg_top.is_empty();
+            self.idle_touch();
             if self.now - gl_epoch >= 60 {
                 gl_epoch = self.now;
                 self.load_games();
@@ -439,6 +444,8 @@ impl App {
                 prot_epoch = self.now;
                 self.oom_protect(&self.gaming);
             }
+
+            self.idle_pass();
 
             let mut lvl = self.level(on);
             // kill level needs 2 consecutive samples
