@@ -5,7 +5,7 @@ use crate::{fx, sys, App};
 use std::process::Child;
 use std::thread;
 
-const SWEEP_AVAIL: i64 = 55;
+const LIGHT_AVAIL: i64 = 30;
 const OOM_PROT: i64 = -750;
 
 #[derive(Default)]
@@ -267,6 +267,13 @@ impl App {
         self.fx.log(&summary);
     }
 
+    /// Critically low while gaming; feeds the per-game learning.
+    fn emergency(&self) -> bool {
+        self.avail < self.deep
+            || self.psi >= 250
+            || (!self.noswap && self.zr.aware && self.zu >= self.zr.sat && self.avail < self.lv2)
+    }
+
     /// Per-tick session statistics and the "hot while gaming" notification.
     pub(crate) fn game_tick(&mut self, lvl: i64) {
         if self.gaming.is_empty() {
@@ -275,7 +282,7 @@ impl App {
         self.gs.min_avail = self.gs.min_avail.min(self.avail);
         self.gs.max_zram = self.gs.max_zram.max(self.zu);
         self.gs.max_psi = self.gs.max_psi.max(self.psi);
-        self.gs.emerg += i64::from(lvl == 3);
+        self.gs.emerg += i64::from(lvl == 3 && self.emergency());
         self.gs.max_temp = self.gs.max_temp.max(self.bt);
         if self.heat != 2 || self.now - self.heat_note < 900 {
             return;
@@ -320,23 +327,15 @@ impl App {
         self.avail = sys::avail_pct();
         let before = self.avail;
         self.zu = 0;
-        let mut target = SWEEP_AVAIL;
+        let mut target = self.tier.sweep;
         let mut note = String::new();
         if !self.noswap && self.zr.aware {
             self.read_zused();
-            // swap still roomy: cached apps can be compressed instead of killed
-            if self.zu < self.zr.compact {
-                target = SWEEP_AVAIL - 15;
-                note = format!(" zram={}%(soft)", self.zu);
-            } else {
-                note = format!(" zram={}%(full)", self.zu);
-            }
+            note = format!(" zram={}%", self.zu);
         }
         let learn = self.learn_class(pkg);
-        match learn {
-            "heavy" => target = SWEEP_AVAIL,
-            "light" if self.zu < self.zr.compact => target = SWEEP_AVAIL - 25,
-            _ => {}
+        if learn == "light" && self.zu < self.zr.compact {
+            target = LIGHT_AVAIL;
         }
         note.push_str(&format!(" learn={learn}"));
         if self.heat > 0 {
@@ -350,7 +349,7 @@ impl App {
         self.trim_and_compact(8, 3);
         let mut killed = Vec::new();
         if self.avail < target {
-            killed = self.reclaim(target, self.tier.cached_adj, false, 20);
+            killed = self.reclaim(target, self.tier.cached_adj, false, 20, false);
         }
         if !self.fx.dry {
             // SAFETY: sync has no preconditions.

@@ -20,6 +20,7 @@ pub struct Tier {
     pub lv1: i64,
     pub lv2: i64,
     pub off: i64,
+    pub sweep: i64,
     pub lv1_psi: i64,
     pub lv2_psi: i64,
     pub cooldown: i64,
@@ -62,7 +63,14 @@ impl Tier {
             8 => [6, 2, 3, 2000],
             _ => [8, 3, 4, 1500],
         };
-        Tier { gb, lv1, lv2, off, lv1_psi, lv2_psi, cooldown, cached_adj, memfactor, max_cached, rerank, usap }
+        // avail% a game should start with
+        let sweep = match gb {
+            3 => 45,
+            4 => 50,
+            _ => 55,
+        };
+        Tier { gb, sweep, lv1, lv2, off,
+ lv1_psi, lv2_psi, cooldown, cached_adj, memfactor, max_cached, rerank, usap }
     }
 }
 

@@ -283,18 +283,16 @@ impl App {
         };
         let in_game = !self.gaming.is_empty() && screen_on;
         if in_game {
-            lvl = if av < self.deep || psi >= 250 { 3 } else { 0 };
+            lvl = if av < self.lv2 || psi >= 250 { 3 } else { 0 };
         }
         if !self.noswap && self.zr.aware {
             self.read_zused();
-            if in_game {
-                if self.zu >= self.zr.sat && av < self.lv2 {
-                    lvl = 3;
+            if !in_game {
+                if self.zu >= self.zr.sat {
+                    lvl = lvl.max(1);
+                } else if self.zu <= self.zr.low && lvl == 1 && psi < self.tier.lv2_psi * 10 {
+                    lvl = 0;
                 }
-            } else if self.zu >= self.zr.sat {
-                lvl = lvl.max(1);
-            } else if self.zu <= self.zr.low && lvl == 1 && psi < self.tier.lv2_psi * 10 {
-                lvl = 0;
             }
         }
         lvl

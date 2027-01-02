@@ -8,6 +8,7 @@ use std::thread::{self, JoinHandle};
 pub const TRIM_GAP: i64 = 300;
 const REGRET_WIN: i64 = 90;
 const REGRET_DAY: i64 = 86400;
+const REKILL_GAP: i64 = 1800;
 const USAGE_HEADER: &str = "0 -\n0 #v2\n";
 
 #[derive(Default)]
@@ -16,6 +17,8 @@ pub struct State {
     pub compacted: HashSet<String>,
     killed_at: HashMap<String, i64>,
     regretted: HashSet<String>,
+    recent: HashMap<String, i64>,
+    skipped: usize,
     fstrim_last: i64,
     fstrim_gap: i64,
     fstrim_job: Option<JoinHandle<()>>,
@@ -210,16 +213,24 @@ impl App {
     }
 
     /// Kills until `target`% is available or `max` apps were tried. Returns the "pkg(12M)" list.
-    pub(crate) fn reclaim(&mut self, target: i64, min_adj: i64, deep: bool, max: usize) -> Vec<String> {
+    pub(crate) fn reclaim(&mut self, target: i64, min_adj: i64, deep: bool, max: usize, guard: bool) -> Vec<String> {
         let cands = self.build_cands(min_adj, deep);
         let mut killed = Vec::new();
         let mut freed_kb = 0; // dry mode only: estimate of what the kills would free
         self.fx.write(&path("last_kill"), "");
+        let (now, guard) = (self.now, guard && !flag("no_rekill_guard"));
+        self.rc.recent.retain(|_, at| now - *at < REKILL_GAP);
         for (pkg, kb) in self.rank(&cands) {
             if killed.len() >= max {
                 break;
             }
+            // came back after a recent kill: killing it again frees nothing for long
+            if guard && self.rc.recent.contains_key(&pkg) {
+                self.rc.skipped += 1;
+                continue;
+            }
             self.fx.run(&["am", "kill", "--user", "0", &pkg]);
+            self.rc.recent.insert(pkg.clone(), now);
             self.regret_note_kill(&pkg);
             let item = format!("{pkg}({}M)", kb / 1024);
             self.fx.append(&path("last_kill"), &item);
@@ -330,11 +341,12 @@ impl App {
         let target = if lvl == 3 { self.lv2 } else if on { self.lv1 } else { self.off };
         let mut tag = String::from(if lvl == 3 { "GAME-EMERG" } else { "L2" });
         self.ensure_full();
-        let first = self.reclaim(target, self.tier.cached_adj, false, 12);
+        self.rc.skipped = 0;
+        let first = self.reclaim(target, self.tier.cached_adj, false, 12, true);
         let mut count = first.len();
         let mut names = first.join(" ");
         if self.avail < self.deep {
-            let more = self.reclaim(self.lv2, 500, true, 6);
+            let more = self.reclaim(self.lv2, 500, true, 6, false);
             count += more.len();
             names = format!("{names} | deep: {}", more.join(" "));
             tag.push_str("+DEEP");
@@ -344,8 +356,8 @@ impl App {
         }
         self.avail = sys::avail_pct();
         self.fx.log(&format!(
-            "{tag} avail={av}%->{}% psi={} killed={count} [{names} ] screen={} cd={cd_s}s",
-            self.avail, self.psi, u8::from(on)
+            "{tag} avail={av}%->{}% psi={} killed={count} skip={} [{names} ] screen={} cd={cd_s}s",
+            self.avail, self.psi, self.rc.skipped, u8::from(on)
         ));
         self.avail - av
     }
