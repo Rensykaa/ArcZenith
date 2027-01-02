@@ -23,7 +23,7 @@ on:
       - "version_type"
 
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
