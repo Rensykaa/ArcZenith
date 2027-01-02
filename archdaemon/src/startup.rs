@@ -299,9 +299,28 @@ pub fn verify_system_integrity() {
     }
 
     if fileops::size(GAMELIST).is_none() {
-        eprintln!("\u{1b}[31mFATAL ERROR:\u{1b}[0m Unable to access Gamelist, either has been removed or moved.");
-        log_fatal!("startup", "critical file missing path={}", GAMELIST);
-        std::process::exit(1);
+        // Never block or abort startup over a missing applist: create an empty
+        // one right away and let a background scan fill in the installed games.
+        crate::log_warn!(
+            "startup",
+            "gamelist missing at boot path={}, creating empty list and scanning in background",
+            GAMELIST
+        );
+        let path = std::path::Path::new(GAMELIST);
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if archconfig::write_atomic_in_dir(path, b"{}\n", 0o644).is_ok() {
+            archconfig::mirror_to_app_api(
+                std::path::Path::new(crate::core::GAMELIST_APP),
+                b"{}\n",
+            );
+            crate::gamelist::start_background_population();
+        } else {
+            eprintln!("\u{1b}[31mFATAL ERROR:\u{1b}[0m Unable to create Gamelist.");
+            log_fatal!("startup", "critical file missing path={}", GAMELIST);
+            std::process::exit(1);
+        }
     }
 
     is_kanged();

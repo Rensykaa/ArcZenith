@@ -855,6 +855,11 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         monitorJob?.cancel()
         telemetryJob?.cancel()
         windowTransitionJob?.cancel()
+        if (panelState.antiInterference.any { it.id == "gesture_lock" && it.active }) {
+            CoroutineScope(Dispatchers.IO).launch {
+                AZenithIpcClient.setGestureLock(false)
+            }
+        }
         if (panelState.isScreenRecording) {
             stopScreenRecording(showToast = false)
         }
@@ -1331,16 +1336,16 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                                 downRawX - ev.rawX
                             }
                             val dy = ev.rawY - downRawY
-                            val triggerDp = (20f - (barSensitivity / 100f) * 14f).coerceIn(5f, 18f)
+                            val triggerDp = (14f - (barSensitivity / 100f) * 9f).coerceIn(4f, 13f)
                             val triggerPx = triggerDp * dm.density
 
                             if (gestureMode == 0) {
-                                if (dxInward >= triggerPx && dxInward >= abs(dy) * 0.45f) {
+                                if (dxInward >= triggerPx && dxInward >= abs(dy) * 0.35f) {
                                     gestureMode = 1
                                     isHandlePressed = false
                                     expandPanel()
                                     return true
-                                } else if (abs(dy) >= 10f * dm.density && abs(dy) > dxInward * 1.35f) {
+                                } else if (abs(dy) >= 22f * dm.density && abs(dy) > dxInward * 2.0f) {
                                     gestureMode = 2
                                 }
                             }
@@ -1366,6 +1371,22 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             isHandlePressed = false
+                            if (ev.actionMasked == MotionEvent.ACTION_UP && gestureMode == 0) {
+                                val dxAbs = abs(ev.rawX - downRawX)
+                                val dxInward = if (sideSetting == "left") {
+                                    ev.rawX - downRawX
+                                } else {
+                                    downRawX - ev.rawX
+                                }
+                                val dy = abs(ev.rawY - downRawY)
+                                val isBubbleTap = panelState.isGestureLockActive &&
+                                    dxAbs < 12f * dm.density && dy < 12f * dm.density
+                                if (isBubbleTap || (dxInward >= 8f * dm.density && dxInward >= dy * 0.6f)) {
+                                    gestureMode = 0
+                                    expandPanel()
+                                    return true
+                                }
+                            }
                             if (gestureMode == 2) {
                                 val screenH = getCurrentScreenBounds().height().coerceAtLeast(1)
                                 val pct = ((currentVerticalY.toFloat() / screenH) * 100f)
@@ -1955,6 +1976,11 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         isHandleVisible = false
         isPanelExpanded = false
         isWindowFullScreen = false
+        if (panelState.antiInterference.any { it.id == "gesture_lock" && it.active }) {
+            CoroutineScope(Dispatchers.IO).launch {
+                AZenithIpcClient.setGestureLock(false)
+            }
+        }
         if (panelState.isScreenRecording) {
             stopScreenRecording(showToast = false)
         }
@@ -2201,10 +2227,19 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 val wm = windowManager ?: return@launch
                 try {
                     isWindowFullScreen = false
-                    wm.updateViewLayout(
-                        view,
-                        createHandleLayoutParams(sideSetting == "left", currentVerticalY)
-                    )
+                    val handleLp = createHandleLayoutParams(sideSetting == "left", currentVerticalY)
+                    wm.updateViewLayout(view, handleLp)
+                    view.post {
+                        if (!isWindowFullScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val w = view.width.takeIf { it > 0 } ?: handleLp.width
+                            val h = view.height.takeIf { it > 0 } ?: handleLp.height
+                            if (w > 0 && h > 0) {
+                                view.systemGestureExclusionRects = listOf(
+                                    android.graphics.Rect(0, 0, w, h)
+                                )
+                            }
+                        }
+                    }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -2233,8 +2268,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     private fun createHandleLayoutParams(isLeft: Boolean, yPx: Int): WindowManager.LayoutParams {
         val density = resources.displayMetrics.density
         val barHeightDp = computeHandleBarHeightDp()
-        val targetWidth = ((panelState.panelBarThickness + 19) * density).roundToInt()
-        val targetHeight = ((barHeightDp + 16f) * density).roundToInt()
+        val targetWidth = ((panelState.panelBarThickness + 34).coerceAtLeast(40) * density).roundToInt()
+        val targetHeight = ((barHeightDp + 32f) * density).roundToInt()
 
         return WindowManager.LayoutParams(
             targetWidth,
@@ -2905,34 +2940,64 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             attachMediaSessionsListener()
         }
 
-        val controller = activeMediaController
-        if (controller != null) {
-            runCatching {
-                when (action) {
-                    "prev" -> controller.transportControls.skipToPrevious()
-                    "play_pause" -> {
-                        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-                        if (playing) controller.transportControls.pause()
-                        else controller.transportControls.play()
-                    }
-                    "next" -> controller.transportControls.skipToNext()
-                }
-            }
-            return
-        }
-
         val keyCode = when (action) {
             "prev" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
             "play_pause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
             else -> return
         }
-        val am = audioManager ?: return
-        runCatching {
+
+        fun dispatchViaControllerOrAudio(ctrl: MediaController?) {
             val now = android.os.SystemClock.uptimeMillis()
-            am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
-            am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
+            val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
+            val handledByController = ctrl != null && runCatching {
+                ctrl.dispatchMediaButtonEvent(down) && ctrl.dispatchMediaButtonEvent(up)
+            }.getOrDefault(false)
+            if (!handledByController) {
+                val am = audioManager ?: return
+                runCatching {
+                    am.dispatchMediaKeyEvent(down)
+                    am.dispatchMediaKeyEvent(up)
+                }
+            }
         }
+
+        val controller = activeMediaController
+        if (controller != null) {
+            val beforeState = controller.playbackState?.state ?: PlaybackState.STATE_NONE
+            val wasPlaying = beforeState == PlaybackState.STATE_PLAYING ||
+                beforeState == PlaybackState.STATE_BUFFERING
+            val invoked = runCatching {
+                when (action) {
+                    "prev" -> controller.transportControls.skipToPrevious()
+                    "play_pause" -> {
+                        if (wasPlaying) controller.transportControls.pause()
+                        else controller.transportControls.play()
+                    }
+                    "next" -> controller.transportControls.skipToNext()
+                }
+                true
+            }.getOrDefault(false)
+
+            if (!invoked) {
+                dispatchViaControllerOrAudio(controller)
+            } else if (action == "play_pause") {
+                serviceScope.launch(Dispatchers.Main) {
+                    delay(220L)
+                    val curCtrl = activeMediaController ?: controller
+                    val afterState = curCtrl.playbackState?.state ?: PlaybackState.STATE_NONE
+                    val stillSame = (afterState == PlaybackState.STATE_PLAYING ||
+                        afterState == PlaybackState.STATE_BUFFERING) == wasPlaying
+                    if (stillSame) {
+                        dispatchViaControllerOrAudio(curCtrl)
+                    }
+                }
+            }
+            return
+        }
+
+        dispatchViaControllerOrAudio(null)
     }
 
     private fun handleMediaSeek(posMs: Long) {
@@ -3250,22 +3315,33 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         }.getOrDefault(0L)
     }
 
+    private val isCleaningMemory = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun handleQuickToolAction(toolId: String, nextActive: Boolean) {
         when (toolId) {
             "cleanup" -> {
+                if (!isCleaningMemory.compareAndSet(false, true)) return
+                panelState.setQuickToolActive("cleanup", true)
                 serviceScope.launch(Dispatchers.IO) {
-                    val beforeKb = readMemAvailableKb()
-                    AZenithIpcClient.clearBackgroundApps()
-                    delay(150L)
-                    val afterKb = readMemAvailableKb()
-                    val freedMb = ((afterKb - beforeKb) / 1024L).coerceAtLeast(0L)
-                    val msg = if (freedMb > 0L) {
-                        getString(R.string.sidepanel_memory_cleaned_freed, freedMb)
-                    } else {
-                        getString(R.string.sidepanel_memory_cleaned)
-                    }
-                    withContext(Dispatchers.Main) {
-                        panelState.showToast(msg, "cleaning_services")
+                    try {
+                        val beforeKb = readMemAvailableKb()
+                        AZenithIpcClient.clearBackgroundApps()
+                        delay(400L)
+                        val afterKb = readMemAvailableKb()
+                        val freedMb = ((afterKb - beforeKb) / 1024L).coerceAtLeast(0L)
+                        val msg = if (freedMb > 0L) {
+                            getString(R.string.sidepanel_memory_cleaned_freed, freedMb)
+                        } else {
+                            getString(R.string.sidepanel_memory_cleaned)
+                        }
+                        withContext(Dispatchers.Main) {
+                            panelState.showToast(msg, "cleaning_services")
+                        }
+                    } finally {
+                        isCleaningMemory.set(false)
+                        withContext(Dispatchers.Main) {
+                            panelState.setQuickToolActive("cleanup", false)
+                        }
                     }
                 }
             }
@@ -3343,6 +3419,16 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                     val actual = readSystemDndOn()
                     withContext(Dispatchers.Main) {
                         panelState.syncSystemDndState(actual)
+                    }
+                }
+            }
+            "gesture_lock" -> {
+                serviceScope.launch(Dispatchers.IO) {
+                    val ok = AZenithIpcClient.setGestureLock(active)
+                    if (!ok && active) {
+                        withContext(Dispatchers.Main) {
+                            panelState.setAntiInterferenceActive("gesture_lock", false)
+                        }
                     }
                 }
             }
@@ -3554,6 +3640,12 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         else -> cfg.autoMode
                     }
                     val liteEnabled = PropertyUtils.get(LITE_PROP, "0") == "1"
+                    val standbyPath = cfg.standbyPath.trim()
+                    val standbySupported = standbyPath.isNotEmpty() &&
+                        !standbyPath.equals("UNSUPPORTED", ignoreCase = true) &&
+                        !standbyPath.equals("NEED_SETUP", ignoreCase = true)
+                    val gestureLockFeatureOn = zx.azenith.ui.subscreens.isGestureHookInstalled(this@ZXSidePanelService) &&
+                        prefs.getBoolean(zx.azenith.ui.subscreens.PREF_EXP_GESTURE_LOCK_ENABLED, false)
                     val bypassActive = if (daemonIpcUp) {
                         AZenithIpcClient.bypassActive.value ?: cfg.standbyChg
                     } else {
@@ -3718,12 +3810,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                             lastObservedProfileCode = normalizedCode
                             lastParsedStartTimeStr = startTimeLine
                             val parsedEpoch = parseTodayTimeStrToEpochMs(startTimeLine)
-                            val fileMtime = File(APP_PROFILE_PATH).takeIf { it.exists() }?.lastModified() ?: 0L
-                            nextProfileSessionStartMs = when {
-                                parsedEpoch != null -> parsedEpoch
-                                fileMtime > 0L -> fileMtime
-                                else -> System.currentTimeMillis()
-                            }
+                            nextProfileSessionStartMs = parsedEpoch ?: System.currentTimeMillis()
                         }
                     } else if (normalizedCode != lastObservedProfileCode) {
                         lastObservedProfileCode = normalizedCode
@@ -3774,6 +3861,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         panelState.isCellularNetwork = isCellular
                         panelState.isAutoMode = resolvedAuto
                         panelState.isLiteMode = liteEnabled
+                        panelState.isStandbySupported = standbySupported
+                        panelState.isGestureLockFeatureEnabled = gestureLockFeatureOn
                         panelState.isBypassChargingActive = bypassActive
                         panelState.setQuickToolActive("bypass_charging", bypassActive)
                         panelState.setQuickToolActive("record", panelState.isScreenRecording)

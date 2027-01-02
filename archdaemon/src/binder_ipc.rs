@@ -138,6 +138,7 @@ const TX_STOP_FLOATING_DISPLAY: TransactionCode = rsbinder::FIRST_CALL_TRANSACTI
 const TX_RERUN_DAEMON: TransactionCode = rsbinder::FIRST_CALL_TRANSACTION + 67;
 const TX_UNINSTALL_MODULE: TransactionCode = rsbinder::FIRST_CALL_TRANSACTION + 68;
 const TX_GET_BLUETOOTH_MANAGER_DUMP: TransactionCode = rsbinder::FIRST_CALL_TRANSACTION + 69;
+const TX_SET_GESTURE_LOCK: TransactionCode = rsbinder::FIRST_CALL_TRANSACTION + 70;
 
 // IAZenithCallback oneway transaction codes (must match AZenithIpcClient.kt).
 const CB_ON_SNAPSHOT: TransactionCode = rsbinder::FIRST_CALL_TRANSACTION;
@@ -830,6 +831,13 @@ impl Remotable for DaemonStub {
                 reply.write(dump.as_str())?;
                 Ok(())
             }
+            TX_SET_GESTURE_LOCK => {
+                let enabled = reader.read_i32()? != 0;
+                let ok = crate::profile::set_gesture_lock_setting(enabled);
+                reply.write(&Status::ok())?;
+                reply.write_i32(if ok { 1 } else { 0 })?;
+                Ok(())
+            }
             c if c >= crate::fork_ipc::TX_FORK_BASE => crate::fork_ipc::handle(c, reader, reply),
             _ => Err(StatusCode::UnknownTransaction),
         }
@@ -1386,7 +1394,12 @@ fn handle_rpc_set_dnd(mode: &str) -> bool {
         "none" => "none",
         _ => return false,
     };
-    crate::shell::run_tool("cmd", &["notification", "set_dnd", clean])
+    let ok = crate::rbinder::shell_command("notification", &["set_dnd", clean])
+        || crate::shell::run_tool("cmd", &["notification", "set_dnd", clean]);
+    if ok {
+        crate::profile::note_session_dnd_toggle(clean != "off");
+    }
+    ok
 }
 
 fn handle_rpc_set_wifi_enabled(enabled: bool) -> bool {
@@ -1543,12 +1556,8 @@ fn handle_rpc_set_color_scheme(enabled: bool, r: f32, g: f32, b: f32, sat: f32) 
 }
 
 fn handle_rpc_clear_background_apps() -> bool {
-    const UTIL_BIN: &str = "/data/adb/modules/AZenith/system/bin/sys.azenith-utilityconf";
-    if std::path::Path::new(UTIL_BIN).exists() {
-        crate::shell::run_tool(UTIL_BIN, &["clearbackgroundapps"])
-    } else {
-        crate::shell::run_tool("am", &["kill-all"])
-    }
+    crate::profiles_bin::utils::apps::clear_background_apps();
+    true
 }
 
 fn handle_rpc_prelaunch_game(pkg: &str) -> bool {

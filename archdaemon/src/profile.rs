@@ -31,7 +31,63 @@ use crate::preload::GamePreload;
 use crate::util::{notify, toast};
 
 use std::ffi::CString;
+use std::sync::atomic::{AtomicBool, AtomicI8, Ordering};
 use std::thread;
+
+/// Tracks whether the Sidepanel Lock Gesture toggle wrote `zx_gaming_gesture_lock=1`
+/// during the current session so game exit / idle always clears it cleanly.
+static SESSION_GESTURE_LOCK_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn set_gesture_lock_setting(enabled: bool) -> bool {
+    let val = if enabled { "1" } else { "0" };
+    let ok = crate::rbinder::shell_command(
+        "settings",
+        &["put", "secure", "zx_gaming_gesture_lock", val],
+    ) || crate::shell::run_tool(
+        "settings",
+        &["put", "secure", "zx_gaming_gesture_lock", val],
+    );
+    if ok {
+        SESSION_GESTURE_LOCK_ACTIVE.store(enabled, Ordering::Release);
+    }
+    ok
+}
+
+fn clear_session_gesture_lock_if_needed(force_boot_clear: bool) {
+    if SESSION_GESTURE_LOCK_ACTIVE.swap(false, Ordering::AcqRel) || force_boot_clear {
+        let _ = crate::rbinder::shell_command(
+            "settings",
+            &["put", "secure", "zx_gaming_gesture_lock", "0"],
+        ) || crate::shell::run_tool(
+            "settings",
+            &["put", "secure", "zx_gaming_gesture_lock", "0"],
+        );
+    }
+}
+
+/// Tracks manual DND toggles sent via `TX_SET_DND` (e.g. SidePanel) during a
+/// game session: `-1` = none, `0` = user turned OFF, `1` = user turned ON.
+static SESSION_DND_OVERRIDE: AtomicI8 = AtomicI8::new(-1);
+
+pub fn note_session_dnd_toggle(enabled: bool) {
+    SESSION_DND_OVERRIDE.store(if enabled { 1 } else { 0 }, Ordering::Release);
+}
+
+fn restore_dnd_state(ctx: &mut DaemonContext) -> bool {
+    let manual_override = SESSION_DND_OVERRIDE.swap(-1, Ordering::AcqRel);
+    let effective_dnd = match manual_override {
+        1 => true,
+        0 => false,
+        _ => ctx.dnd_enabled,
+    };
+    let had_dnd = effective_dnd && ctx.display.saved_zen_mode >= 0;
+    if had_dnd && ctx.display.saved_zen_mode == 0 {
+        crate::profiles_bin::utility::disable_dnd();
+    }
+    ctx.dnd_enabled = false;
+    ctx.display.saved_zen_mode = -1;
+    had_dnd
+}
 
 // ---------------------------------------------------------------------------
 // Function pointers (mirroring utility.c)
@@ -213,22 +269,35 @@ pub fn apply_per_app_overrides(ctx: &mut DaemonContext) {
     }
 
     // DND on gaming
-    if ctx.display.saved_zen_mode < 0 {
+    let manual_override = SESSION_DND_OVERRIDE.swap(-1, Ordering::AcqRel);
+    let currently_on = if ctx.display.saved_zen_mode < 0 {
+        // Fresh game session: snapshot pre-game zen_mode and ignore any stale
+        // pre-game Quick Settings toggle.
         ctx.display.saved_zen_mode = ctx.current_system_cache.zen_mode;
-    }
+        ctx.dnd_enabled
+    } else {
+        match manual_override {
+            1 => true,
+            0 => false,
+            _ => ctx.dnd_enabled,
+        }
+    };
 
-    if IS_TRUE!(ctx.opts_dnd_on_gaming()) {
+    let want_dnd = IS_TRUE!(ctx.opts_dnd_on_gaming())
+        || (!IS_FALSE!(ctx.opts_dnd_on_gaming()) && ctx.config.dnd);
+
+    if want_dnd && !currently_on {
         if ctx.display.saved_zen_mode == 0 {
             crate::profiles_bin::utility::enable_dnd();
         }
         ctx.dnd_enabled = true;
-    } else if !IS_FALSE!(ctx.opts_dnd_on_gaming()) {
-        if ctx.config.dnd {
-            if ctx.display.saved_zen_mode == 0 {
-                crate::profiles_bin::utility::enable_dnd();
-            }
-            ctx.dnd_enabled = true;
+    } else if !want_dnd && currently_on {
+        if ctx.display.saved_zen_mode == 0 {
+            crate::profiles_bin::utility::disable_dnd();
         }
+        ctx.dnd_enabled = false;
+    } else {
+        ctx.dnd_enabled = currently_on;
     }
 
     // per-game refresh rate
@@ -274,7 +343,6 @@ pub fn apply_per_app_overrides(ctx: &mut DaemonContext) {
 /// repeated calls are no-ops.
 pub fn restore_per_app_overrides(ctx: &mut DaemonContext) {
     let had_refresh = ctx.display.saved_refresh_rate > 0;
-    let had_dnd = ctx.dnd_enabled;
     let had_renderer = !ctx.saved_renderer_str().is_empty();
 
     if had_refresh {
@@ -282,13 +350,8 @@ pub fn restore_per_app_overrides(ctx: &mut DaemonContext) {
         ctx.display.saved_refresh_rate = -1;
     }
 
-    if had_dnd {
-        if ctx.display.saved_zen_mode == 0 {
-            crate::profiles_bin::utility::disable_dnd();
-        }
-        ctx.dnd_enabled = false;
-    }
-    ctx.display.saved_zen_mode = -1;
+    let had_dnd = restore_dnd_state(ctx);
+    clear_session_gesture_lock_if_needed(false);
 
     restore_saved_renderer(ctx);
 
@@ -345,13 +408,8 @@ pub fn apply_eco_profile(ctx: &mut DaemonContext) {
         ctx.display.saved_refresh_rate = -1;
     }
 
-    if ctx.dnd_enabled {
-        if ctx.display.saved_zen_mode == 0 {
-            crate::profiles_bin::utility::disable_dnd();
-        }
-        ctx.dnd_enabled = false;
-    }
-    ctx.display.saved_zen_mode = -1;
+    restore_dnd_state(ctx);
+    clear_session_gesture_lock_if_needed(!ctx.is_initialize_complete);
 
     restore_saved_renderer(ctx);
 
@@ -388,13 +446,8 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
         ctx.display.saved_refresh_rate = -1;
     }
 
-    if ctx.dnd_enabled {
-        if ctx.display.saved_zen_mode == 0 {
-            crate::profiles_bin::utility::disable_dnd();
-        }
-        ctx.dnd_enabled = false;
-    }
-    ctx.display.saved_zen_mode = -1;
+    restore_dnd_state(ctx);
+    clear_session_gesture_lock_if_needed(!ctx.is_initialize_complete);
 
     restore_saved_renderer(ctx);
 

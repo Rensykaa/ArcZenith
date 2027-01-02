@@ -164,7 +164,7 @@ installation_complete() {
   echo "- Thank you for choosing ArcZenith!"
   echo "- Please reboot your device."
   echo "- Open Manager from Action"
-  echo "- Don't forget to grant root access."
+  echo "- Note: AZenith Manager no longer needs root access (powered by Binder IPC)."
 }
 
 # Displaybanner
@@ -237,7 +237,9 @@ if [ ! -f "$MODULE_CONFIG/gamelist/azenithApplist.json" ]; then
     if [ -f "$MODPATH/system/bin/sys.azenith-service" ]; then
         cp "$MODPATH/system/bin/sys.azenith-service" "$BIN_STAGE" && {
             chmod 0755 "$BIN_STAGE"
-            "$BIN_STAGE" --generate-game-list >/dev/null 2>&1 || true
+            if ! "$BIN_STAGE" --generate-game-list >/dev/null; then
+                echo "! Warning: initial gamelist generation failed; daemon will retry on boot."
+            fi
             rm -f "$BIN_STAGE"
         }
     fi

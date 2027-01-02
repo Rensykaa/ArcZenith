@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AZenith"
 include(":app")
+include(":gesturehook")

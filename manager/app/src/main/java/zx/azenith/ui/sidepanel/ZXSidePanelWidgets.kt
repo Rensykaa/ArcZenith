@@ -1140,7 +1140,7 @@ private fun QuickToolsWidget(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            state.quickTools.forEach { tool ->
+            state.visibleQuickTools.forEach { tool ->
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
                 val scale by animateFloatAsState(
@@ -1229,7 +1229,7 @@ private fun AntiInterferenceWidget(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            state.antiInterference.chunked(2).forEach { rowItems ->
+            state.visibleAntiInterference.chunked(2).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

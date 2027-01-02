@@ -454,8 +454,8 @@ private fun SwipeEdgeHandle(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier = modifier
-            .width(24.dp)
-            .height((barHeightDp + 16f).dp)
+            .width(40.dp)
+            .height((barHeightDp + 32f).dp)
             .systemGestureExclusion(),
         contentAlignment = if (isLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight
     ) {
@@ -2041,7 +2041,7 @@ private fun SidePanelQuickSettingsGrid(
         )
     )
 
-    val toolTiles = state.quickTools.map { tool ->
+    val toolTiles = state.visibleQuickTools.map { tool ->
         val shortLabel = when (tool.id) {
             "screenshot" -> stringResource(R.string.sidepanel_tool_screenshot)
             "record" -> stringResource(R.string.common_record)
@@ -2065,9 +2065,10 @@ private fun SidePanelQuickSettingsGrid(
         )
     }
 
-    val antiTiles = state.antiInterference.map { item ->
+    val antiTiles = state.visibleAntiInterference.map { item ->
         val shortLabel = when (item.id) {
             "dnd" -> stringResource(R.string.sidepanel_tool_dnd)
+            "gesture_lock" -> "Lock Gesture"
             "calls" -> stringResource(R.string.sidepanel_tile_no_calls)
             "autobright" -> stringResource(R.string.sidepanel_tile_lock_bright)
             else -> item.name
