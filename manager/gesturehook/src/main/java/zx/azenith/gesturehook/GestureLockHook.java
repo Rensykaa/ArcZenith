@@ -103,17 +103,6 @@ public final class GestureLockHook extends XposedModule {
                             return chain.proceed();
                         });
                 hookedInput++;
-            } else if (name.equals("isHandlingGestures")
-                    && params.length == 0
-                    && m.getReturnType() == boolean.class) {
-                hook(m)
-                        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                        .intercept(chain -> {
-                            if (isGestureLocked(resolveContext(chain.getThisObject()))) {
-                                return Boolean.FALSE;
-                            }
-                            return chain.proceed();
-                        });
             }
         }
         log(Log.INFO, TAG, "hooked EdgeBackGestureHandler (inputMethods=" + hookedInput + ")");
